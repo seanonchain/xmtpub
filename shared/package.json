@@ -1,0 +1,18 @@
+{
+  "name": "shared",
+  "version": "0.0.1",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@xmtp/node-sdk": "^2.0.2",
+    "viem": "^2.17.5"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}
