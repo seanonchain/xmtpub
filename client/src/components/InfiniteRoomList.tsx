@@ -17,15 +17,14 @@ export default function InfiniteRoomList({ onOpen }: { onOpen: (room: Room) => v
   }, [hasMore, loadMore]);
 
   return (
-    <div className="scroller">
-      <div className="section-title" style={{ padding: "12px 16px" }}>
-        All rooms
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase text-muted-foreground">All rooms</p>
+      <div className="space-y-2">
+        {rooms.map((r) => (
+          <RoomCard key={r.id} room={r} onClick={() => onOpen(r)} />
+        ))}
+        <div ref={sentinel} className="h-4" />
       </div>
-      {rooms.map((r) => (
-        <RoomCard key={r.id} room={r} onClick={() => onOpen(r)} />
-      ))}
-      <div ref={sentinel} style={{ height: 40 }} />
     </div>
   );
 }
-

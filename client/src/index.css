@@ -4,6 +4,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -43,6 +45,9 @@
 
 :root {
   --radius: 0.625rem;
+  --font-geist-sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-geist-mono: "JetBrains Mono", "IBM Plex Mono", "SFMono-Regular", Menlo,
+    Monaco, "Courier New", monospace;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -116,25 +121,10 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+  }
+  code,
+  pre {
+    font-family: var(--font-mono);
   }
 }
-
-/* xmtpub layout helpers */
-.app { display: grid; grid-template-rows: 56px 1fr; height: 100vh; }
-.header { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--card); }
-.layout { display: grid; grid-template-columns: 340px 1fr 380px; gap: 0; height: calc(100vh - 56px); }
-.sidebar, .rightpanel { border-right: 1px solid var(--border); background: var(--background); overflow: hidden; }
-.rightpanel { border-left: 1px solid var(--border); border-right: none; }
-.section-title { font-weight: 600; letter-spacing: .02em; opacity: .9; }
-.scroller { overflow: auto; height: 100%; }
-.card { border-bottom: 1px solid var(--border); padding: 12px 16px; }
-.card:hover { background: color-mix(in oklch, var(--foreground) 2%, transparent); }
-.searchbar { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); }
-.searchbar input { width: 100%; background: var(--background); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; }
-.msg { padding: 8px 16px; border-bottom: 1px solid var(--border); }
-.msg .meta { color: var(--muted-foreground); font-size: 12px; }
-.msg .content { margin-top: 2px; line-height: 1.5; }
-.trollbox { display: grid; grid-template-rows: 1fr auto; height: 100%; }
-.trollbox form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
-.trollbox textarea { flex: 1; min-height: 56px; max-height: 120px; resize: vertical; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
-.trollbox button { background: oklch(56% 0.15 266); color: white; border: none; border-radius: 10px; padding: 12px 16px; font-weight: 600; cursor: pointer; }

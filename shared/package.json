@@ -9,10 +9,10 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@xmtp/node-sdk": "^2.0.2",
-    "viem": "^2.17.5"
+    "@xmtp/node-sdk": "*",
+    "viem": "*"
   },
   "devDependencies": {
-    "typescript": "^5.8.3"
+    "typescript": "*"
   }
 }

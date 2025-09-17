@@ -1,7 +1,9 @@
-import { IdentifierKind, type Signer } from "@xmtp/node-sdk";
+import type { IdentifierKind, Signer } from "@xmtp/node-sdk";
 import { hexToBytes } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { randomBytes } from "node:crypto";
+
+const ETHEREUM = 0 as unknown as IdentifierKind;
 
 export const createSigner = (key: `0x${string}`): Signer => {
   const account = privateKeyToAccount(key);
@@ -9,7 +11,7 @@ export const createSigner = (key: `0x${string}`): Signer => {
   return {
     type: "EOA",
     getIdentifier: () => ({
-      identifierKind: IdentifierKind.Ethereum,
+      identifierKind: ETHEREUM,
       identifier: address,
     }),
     signMessage: async (message: string) => {
@@ -29,4 +31,3 @@ export const getEncryptionKeyFromHex = (hex: string) => {
   if (clean.length !== 64) throw new Error("DB_ENCRYPTION_KEY must be 64 hex chars");
   return Uint8Array.from(Buffer.from(clean, "hex"));
 };
-

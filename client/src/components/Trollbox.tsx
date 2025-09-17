@@ -1,6 +1,24 @@
 import { useState } from "react";
+import { MessageCircleDashed } from "lucide-react";
 import { useTrollboxRealtime } from "../lib/useRealtime";
 import { useAccount, useSignMessage } from "wagmi";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+} from "@/components/chat/conversation";
+import { Message, MessageAvatar, MessageContent } from "@/components/chat/message";
+import { Response } from "@/components/chat/response";
+import {
+  PromptInput,
+  PromptInputButton,
+  PromptInputSubmit,
+  PromptInputTextarea,
+  PromptInputToolbar,
+  PromptInputTools,
+} from "@/components/chat/prompt-input";
 
 export default function Trollbox() {
   const { messages } = useTrollboxRealtime();
@@ -37,33 +55,75 @@ export default function Trollbox() {
   }
 
   return (
-    <div className="trollbox">
-      <div className="scroller">
-        <div className="section-title" style={{ padding: "12px 16px" }}>Trollbox</div>
-        {messages.map((m) => (
-          <div key={(m as any).id} className="msg">
-            <div className="meta">
-              {shortName((m as any).basename ?? (m as any).ens_name ?? (m as any).sender_address)} · {new Date((m as any).created_at).toLocaleString()}
+    <Card className="flex h-full flex-col rounded-none border-0 bg-background">
+      <CardHeader className="flex flex-col space-y-2 border-b pb-4">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <MessageCircleDashed className="h-4 w-4" />
+          <CardTitle className="text-sm font-semibold uppercase tracking-[0.3em] text-muted-foreground">
+            Trollbox
+          </CardTitle>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Open chat for everyone connected with a wallet. Messages are public and stored in Supabase.
+        </p>
+      </CardHeader>
+      <Conversation className="flex-1">
+        <ConversationContent className="space-y-3">
+          {messages.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-border/80 bg-muted/40 p-10 text-center text-sm text-muted-foreground">
+              No messages yet. Sign a message with your wallet to kick things off.
             </div>
-            <div className="content">{(m as any).content}</div>
-          </div>
-        ))}
-      </div>
-      <form onSubmit={submit}>
-        <textarea
-          placeholder={address ? "Say something chaotic…but kind." : "Connect a wallet to chat in Trollbox"}
+          ) : (
+            messages.map((m) => {
+              const name = shortName(m.basename ?? m.ens_name ?? m.sender_address);
+              const timestamp = new Date(m.created_at);
+              return (
+                <Message from="assistant" key={m.id}>
+                  <MessageAvatar name={name.slice(0, 2)} />
+                  <MessageContent>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span className="font-medium uppercase tracking-[0.25em]">{name}</span>
+                      <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString()}</time>
+                    </div>
+                    <Response>{m.content}</Response>
+                  </MessageContent>
+                </Message>
+              );
+            })
+          )}
+        </ConversationContent>
+        <ConversationScrollButton />
+      </Conversation>
+      <Separator />
+      <PromptInput onSubmit={submit} className="space-y-0 border-0 p-4 shadow-none">
+        <PromptInputTextarea
+          placeholder={address ? "Say something constructive." : "Connect a wallet to post in Trollbox"}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(event) => setValue(event.target.value)}
           disabled={!address}
         />
-        <button disabled={disabled} type="submit">Send</button>
-      </form>
-    </div>
+        <PromptInputToolbar>
+          <PromptInputTools>
+            <span className="px-3 text-xs text-muted-foreground">Wallet signature required before posting.</span>
+          </PromptInputTools>
+          <div className="flex items-center gap-1 pr-1">
+            {value ? (
+              <PromptInputButton onClick={() => setValue("")} type="button" variant="ghost">
+                Clear
+              </PromptInputButton>
+            ) : null}
+            <PromptInputSubmit disabled={disabled} status="idle">
+              Send
+            </PromptInputSubmit>
+          </div>
+        </PromptInputToolbar>
+      </PromptInput>
+    </Card>
   );
 }
 
-function shortName(s: string) {
-  if (s?.startsWith("0x") && s.length === 42) return s.slice(0, 6) + "…" + s.slice(-4);
-  return s ?? "anon";
+function shortName(s: string | null | undefined) {
+  if (!s) return "anon";
+  if (s.startsWith("0x") && s.length === 42) return `${s.slice(0, 6)}…${s.slice(-4)}`;
+  return s;
 }
-

@@ -5,17 +5,19 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "dev": "bun --watch run src/index.ts && tsc --watch",
+    "dev": "bun --watch run src/index.ts & tsc --watch",
     "test": "bun test"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.4",
-    "hono": "^4.7.11",
+    "@supabase/supabase-js": "*",
+    "hono": "*",
+    "@xmtp/node-sdk": "*",
+    "@ai-sdk/openai": "*",
     "shared": "workspace:*",
-    "viem": "^2.17.5",
-    "zod": "^3.23.8"
+    "viem": "*",
+    "zod": "*"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "*"
   }
 }

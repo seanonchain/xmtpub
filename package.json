@@ -22,7 +22,8 @@
     "lint": "turbo lint",
     "type-check": "turbo type-check",
     "test": "turbo test",
-    "postinstall": "turbo build --filter=shared --filter=server"
+    "postinstall": "turbo build --filter=shared --filter=server",
+    "supabase:apply": "bun run supabase/apply.ts"
   },
   "keywords": [
     "bun",
@@ -33,13 +34,13 @@
     "turbo"
   ],
   "devDependencies": {
-    "bun-types": "latest",
-    "turbo": "^2.5.5"
+    "bun-types": "*",
+    "turbo": "*"
   },
   "peerDependencies": {
-    "typescript": "^5.7.3"
+    "typescript": "*"
   },
   "dependencies": {
-    "hono": "^4.9.6"
+    "pg": "*"
   }
 }

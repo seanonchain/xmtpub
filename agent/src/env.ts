@@ -6,7 +6,11 @@ export const Env = z.object({
   XMTP_ENV: z.enum(["local", "dev", "production"]).default("dev"),
   SUPABASE_URL: z.string().url(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(10),
-  OPENAI_API_KEY: z.string().min(10).optional(),
+  OPENAI_API_KEY: z.string().min(10),
+  CDP_API_KEY_ID: z.string().min(10),
+  CDP_API_KEY_SECRET: z.string().min(10),
+  CDP_WALLET_SECRET: z.string().min(10),
+  NETWORK: z.enum(["base", "base-sepolia"]).default("base-sepolia"),
 });
 
 export type Env = z.infer<typeof Env>;
@@ -19,4 +23,3 @@ export function loadEnv(): Env {
   }
   return parsed.data;
 }
-

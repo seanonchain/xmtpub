@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import type { Message } from "./types";
+import type { Message, TrollboxMessage } from "./types";
 
 export function useRoomMessages(roomId?: string) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
 
-  async function loadInitial() {
+  const loadInitial = useCallback(async () => {
     if (!roomId) return;
     setLoading(true);
     const { data } = await supabase
@@ -17,10 +17,10 @@ export function useRoomMessages(roomId?: string) {
       .limit(100);
     setMessages((data ?? []).reverse());
     setLoading(false);
-  }
+  }, [roomId]);
 
   useEffect(() => {
-    loadInitial();
+    void loadInitial();
     if (!roomId) return;
 
     const channel = supabase
@@ -38,13 +38,13 @@ export function useRoomMessages(roomId?: string) {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [roomId]);
+  }, [loadInitial, roomId]);
 
   return { messages, loading };
 }
 
 export function useTrollboxRealtime() {
-  const [messages, setMessages] = useState<any[]>([]);
+  const [messages, setMessages] = useState<TrollboxMessage[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -53,7 +53,7 @@ export function useTrollboxRealtime() {
         .select("*")
         .order("created_at", { ascending: false })
         .limit(200);
-      setMessages((data ?? []).reverse());
+      setMessages(((data ?? []) as TrollboxMessage[]).reverse());
     })();
 
     const channel = supabase
@@ -62,7 +62,7 @@ export function useTrollboxRealtime() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "trollbox_messages" },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new]);
+          setMessages((prev) => [...prev, payload.new as TrollboxMessage]);
         }
       )
       .subscribe();
@@ -74,4 +74,3 @@ export function useTrollboxRealtime() {
 
   return { messages };
 }
-

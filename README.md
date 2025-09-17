@@ -20,6 +20,16 @@ While there are plenty of existing app building stacks out there, many of them a
   - [React](https://react.dev) for the frontend UI
   - [Turbo](https://turbo.build) for monorepo build orchestration and caching
 
+## Tech Stack
+
+- **Tooling & Runtime**: Bun 1.x for scripts/tests, Turbo workspaces for orchestration, TypeScript everywhere.
+- **Client (`client/`)**: Vite + React 19, TanStack Router/Query, Tailwind utility helpers, Coinbase OnchainKit, Wagmi with the Porto wallet connector, Supabase JS client.
+- **Server (`server/`)**: Hono + CORS middleware, Supabase service-role client, Viem for signature verification.
+- **Agent (`agent/`)**: Bun process using `@xmtp/node-sdk`, Vercel AI SDK (`ai`, `@ai-sdk/openai`) for tool-enabled intent handling, Supabase client, shared XMTP signer helpers.
+- **Data Layer**: Supabase Postgres (SQL schema under `supabase/schema.sql`) with Realtime channels and materialized FTS view.
+- **Setup Script**: `bun run supabase:apply` applies the schema and enables Realtime tables once `SUPABASE_DB_URL` is set.
+- **Shared (`shared/`)**: XMTP signer/encryption helpers and shared types consumed by both server and agent.
+
 ## Project Structure
 
 ```

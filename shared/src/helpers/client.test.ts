@@ -15,10 +15,9 @@ describe("helpers/client", () => {
   });
 
   it("signer signs messages compatible with viem", async () => {
-    const account = privateKeyToAccount(
-      ("0x" + "1".repeat(64)) as `0x${string}`
-    );
-    const signer = createSigner(account.source as `0x${string}`);
+    const privateKey = ("0x" + "1".repeat(64)) as `0x${string}`;
+    const account = privateKeyToAccount(privateKey);
+    const signer = createSigner(privateKey);
     const message = "xmtpub test";
     const sigBytes = await signer.signMessage(message);
     const sigHex = "0x" + Buffer.from(sigBytes).toString("hex");
@@ -26,4 +25,3 @@ describe("helpers/client", () => {
     expect(sigHex).toEqual(viemSig);
   });
 });
-

@@ -17,12 +17,12 @@ export default function RecentRooms({ onOpen }: { onOpen: (room: Room) => void }
     })();
   }, []);
 
+  if (rooms.length === 0) return null;
+
   return (
-    <div>
-      <div className="section-title" style={{ padding: "12px 16px" }}>
-        Recent rooms
-      </div>
-      <div>
+    <div className="space-y-3">
+      <p className="text-xs font-semibold uppercase text-muted-foreground">Recent rooms</p>
+      <div className="space-y-2">
         {rooms.map((r) => (
           <RoomCard key={r.id} room={r} onClick={() => onOpen(r)} />
         ))}
@@ -30,4 +30,3 @@ export default function RecentRooms({ onOpen }: { onOpen: (room: Room) => void }
     </div>
   );
 }
-

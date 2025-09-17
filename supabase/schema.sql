@@ -2,6 +2,10 @@
 -- Enable uuid gen if not present
 create extension if not exists pgcrypto;
 
+
+-- enum for agent involvement
+create type public.room_kind as enum ('default', 'agent_created', 'agent_promoted');
+
 -- Rooms (XMTP groups)
 create table if not exists public.rooms (
   id uuid primary key default gen_random_uuid(),
@@ -12,6 +16,12 @@ create table if not exists public.rooms (
   created_at timestamptz not null default now(),
   last_message_at timestamptz
 );
+
+alter table public.rooms
+  add column if not exists kind public.room_kind not null default 'default';
+
+create index if not exists idx_rooms_kind on public.rooms(kind);
+
 
 -- Members (by room)
 create table if not exists public.room_members (

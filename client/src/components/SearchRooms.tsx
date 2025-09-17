@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { searchRooms } from "../lib/search";
 import { RoomCard } from "./RoomCard";
+import { Input } from "@/components/ui/input";
 import type { Room } from "../lib/types";
 
 export default function SearchRooms({ onOpen }: { onOpen: (room: Room) => void }) {
@@ -17,15 +18,13 @@ export default function SearchRooms({ onOpen }: { onOpen: (room: Room) => void }
   }, [debounced]);
 
   return (
-    <div>
-      <div className="searchbar">
-        <input
-          placeholder="Search by room name, member name, wallet address, or XMTP inbox ID"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </div>
-      <div className="scroller" style={{ height: "calc(50vh - 56px)" }}>
+    <div className="space-y-3">
+      <Input
+        placeholder="Search by room name, member name, wallet address, or XMTP inbox ID"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
+      <div className="space-y-2">
         {results.map((r) => (
           <RoomCard key={r.id} room={r} onClick={() => onOpen(r)} />
         ))}
@@ -42,4 +41,3 @@ function useDebounce<T>(value: T, delay: number) {
   }, [value, delay]);
   return v;
 }
-
