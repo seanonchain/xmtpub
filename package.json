@@ -41,6 +41,9 @@
     "typescript": "*"
   },
   "dependencies": {
-    "pg": "*"
+    "@base-org/account-ui": "^1.0.1",
+    "@radix-ui/themes": "^3.2.1",
+    "pg": "*",
+    "unicornstudio-react": "^1.4.30"
   }
 }

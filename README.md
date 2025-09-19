@@ -23,7 +23,7 @@ While there are plenty of existing app building stacks out there, many of them a
 ## Tech Stack
 
 - **Tooling & Runtime**: Bun 1.x for scripts/tests, Turbo workspaces for orchestration, TypeScript everywhere.
-- **Client (`client/`)**: Vite + React 19, TanStack Router/Query, Tailwind utility helpers, Coinbase OnchainKit, Wagmi with the Porto wallet connector, Supabase JS client.
+- **Client (`client/`)**: Vite + React 19, TanStack Router/Query, Tailwind utility helpers, Coinbase OnchainKit, Wagmi with the Base Account connector, Supabase JS client.
 - **Server (`server/`)**: Hono + CORS middleware, Supabase service-role client, Viem for signature verification.
 - **Agent (`agent/`)**: Bun process using `@xmtp/node-sdk`, Vercel AI SDK (`ai`, `@ai-sdk/openai`) for tool-enabled intent handling, Supabase client, shared XMTP signer helpers.
 - **Data Layer**: Supabase Postgres (SQL schema under `supabase/schema.sql`) with Realtime channels and materialized FTS view.

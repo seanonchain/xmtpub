@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { MessageCircleDashed } from "lucide-react";
 import { useTrollboxRealtime } from "../lib/useRealtime";
-import { useAccount, useSignMessage } from "wagmi";
+import { useAccount } from "wagmi";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { apiFetch } from "@/lib/api";
+import { useDisplayName } from "@/lib/name";
 import {
   Conversation,
   ConversationContent,
@@ -23,7 +25,7 @@ import {
 export default function Trollbox() {
   const { messages } = useTrollboxRealtime();
   const { address } = useAccount();
-  const { signMessageAsync } = useSignMessage();
+  const { name: displayName, resolved: resolvedName } = useDisplayName(address);
   const [value, setValue] = useState("");
 
   const disabled = !address || !value.trim();
@@ -32,17 +34,20 @@ export default function Trollbox() {
     e.preventDefault();
     if (disabled) return;
 
+    const baseName = resolvedName?.endsWith(".base.eth") ? resolvedName : undefined;
+    const ensName =
+      resolvedName && !resolvedName.endsWith(".base.eth") && resolvedName.endsWith(".eth")
+        ? resolvedName
+        : undefined;
+
     const payload = {
-      address,
       message: value.trim(),
-      signature: await signMessageAsync({
-        account: address as `0x${string}`,
-        message: `xmtpub.com|trollbox|${value.trim()}`,
-      }),
+      basename: baseName ?? undefined,
+      ens_name: ensName ?? undefined,
     };
 
     try {
-      const res = await fetch("/api/trollbox", {
+      const res = await apiFetch("/api/trollbox", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(payload),
@@ -82,7 +87,7 @@ export default function Trollbox() {
                   <MessageAvatar name={name.slice(0, 2)} />
                   <MessageContent>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <span className="font-medium uppercase tracking-[0.25em]">{name}</span>
+                      <span className="font-medium text-sky-500">{name}</span>
                       <time dateTime={timestamp.toISOString()}>{timestamp.toLocaleString()}</time>
                     </div>
                     <Response>{m.content}</Response>
@@ -104,7 +109,9 @@ export default function Trollbox() {
         />
         <PromptInputToolbar>
           <PromptInputTools>
-            <span className="px-3 text-xs text-muted-foreground">Wallet signature required before posting.</span>
+            <span className="px-3 text-xs text-muted-foreground">
+              {address ? `Signed in as ${displayName}` : "Wallet signature required before posting."}
+            </span>
           </PromptInputTools>
           <div className="flex items-center gap-1 pr-1">
             {value ? (
@@ -124,6 +131,6 @@ export default function Trollbox() {
 
 function shortName(s: string | null | undefined) {
   if (!s) return "anon";
-  if (s.startsWith("0x") && s.length === 42) return `${s.slice(0, 6)}…${s.slice(-4)}`;
+  if (s.startsWith("0x") && s.length === 42) return `0x...${s.slice(-4)}`;
   return s;
 }

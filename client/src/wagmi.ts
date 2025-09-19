@@ -1,11 +1,13 @@
-import { porto } from 'porto/wagmi'
 import { http, createConfig, createStorage } from 'wagmi'
-import { injected } from 'wagmi/connectors'
 import { base } from 'wagmi/chains'
+import { baseAccount, injected } from 'wagmi/connectors'
 
 export const wagmiConfig = createConfig({
   chains: [base],
-  connectors: [porto(), injected()],
+  connectors: [
+    baseAccount({ appName: 'xmtpub' }),
+    injected(),
+  ],
   storage: createStorage({ storage: localStorage }),
   transports: {
     [base.id]: http(),

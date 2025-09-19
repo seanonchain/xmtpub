@@ -14,6 +14,12 @@ export type MemberIdentity = {
   ensName: string | null;
 };
 
+export type RoomRecord = {
+  id: string;
+  kind: "default" | "superadmin" | null;
+  created: boolean;
+};
+
 const ADDRESS_REGEX = /^0x[0-9a-f]{40}$/i;
 const BASENAME_SUFFIX = ".base.eth";
 
@@ -51,7 +57,7 @@ const parseIdentifierValue = (identifier: string) => {
   return { address, basename, ensName };
 };
 
-const extractIdentity = (identifiers: Identifier[] | undefined) => {
+export const extractIdentity = (identifiers: Identifier[] | undefined) => {
   let address: string | null = null;
   let basename: string | null = null;
   let ensName: string | null = null;
@@ -67,7 +73,7 @@ const extractIdentity = (identifiers: Identifier[] | undefined) => {
   return { address, basename, ensName };
 };
 
-const mergeIdentity = (
+export const mergeIdentity = (
   existing: MemberIdentity,
   update: Partial<MemberIdentity>,
 ): MemberIdentity => ({
@@ -88,15 +94,39 @@ export const displayIdentity = (identity: MemberIdentity | undefined | null) => 
   );
 };
 
+type RoomRecordOptions = {
+  lastMessageId?: string | null;
+  participantInboxIds?: string[];
+  originatingConversationId?: string | null;
+};
+
+const arraysEqual = (a: string[] = [], b: string[] = []) => {
+  if (a.length !== b.length) return false;
+  return a.every((value, index) => value === b[index]);
+};
+
 export async function ensureRoomRecord(
   supabase: SupabaseClient,
   conversationId: string,
   metadata: { name?: string; description?: string; imageUrl?: string },
   lastMessageAt: string,
-): Promise<string | null> {
+  options: RoomRecordOptions = {},
+): Promise<RoomRecord | null> {
+  const normalizedParticipants = Array.from(
+    new Set(
+      (options.participantInboxIds ?? [])
+        .map(normalizeInboxId)
+        .filter((value): value is string => Boolean(value)),
+    ),
+  );
+  const lastMessageId = options.lastMessageId ?? null;
+  const originatingConversationId = options.originatingConversationId ?? null;
+
   const existing = await supabase
     .from("rooms")
-    .select("id, name, description, image_url, last_message_at")
+    .select(
+      "id, name, description, image_url, last_message_at, kind, participant_inbox_ids, last_message_xmtp_id, originating_conversation_id",
+    )
     .eq("conversation_id", conversationId)
     .maybeSingle();
 
@@ -114,8 +144,11 @@ export async function ensureRoomRecord(
         description: metadata.description ?? null,
         image_url: metadata.imageUrl ?? null,
         last_message_at: lastMessageAt,
+        participant_inbox_ids: normalizedParticipants,
+        last_message_xmtp_id: lastMessageId,
+        originating_conversation_id: originatingConversationId,
       })
-      .select("id")
+      .select("id, kind")
       .single();
 
     if (insert.error) {
@@ -123,10 +156,14 @@ export async function ensureRoomRecord(
       return null;
     }
 
-    return insert.data.id;
+    return {
+      id: insert.data.id,
+      kind: (insert.data.kind as RoomRecord["kind"]) ?? null,
+      created: true,
+    };
   }
 
-  const updates: Record<string, string | null> = {};
+  const updates: Record<string, string | null | string[]> = {};
 
   if (metadata.name !== undefined && metadata.name !== existing.data.name) {
     updates.name = metadata.name ?? null;
@@ -148,22 +185,55 @@ export async function ensureRoomRecord(
     updates.last_message_at = lastMessageAt;
   }
 
+  if (normalizedParticipants.length > 0) {
+    const existingParticipants = (existing.data.participant_inbox_ids ?? []) as string[];
+    if (!arraysEqual(existingParticipants, normalizedParticipants)) {
+      updates.participant_inbox_ids = normalizedParticipants;
+    }
+  }
+
+  if (
+    lastMessageId &&
+    lastMessageId !== (existing.data.last_message_xmtp_id as string | null | undefined)
+  ) {
+    updates.last_message_xmtp_id = lastMessageId;
+  }
+
+  if (
+    options.originatingConversationId !== undefined &&
+    originatingConversationId !== existing.data.originating_conversation_id
+  ) {
+    updates.originating_conversation_id = originatingConversationId;
+  }
+
   if (Object.keys(updates).length > 0) {
     const update = await supabase
       .from("rooms")
       .update(updates)
       .eq("id", existing.data.id)
-      .select("id")
+      .select("id, kind")
       .single();
 
     if (update.error) {
       console.error("supabase rooms update error:", update.error.message);
-      return existing.data.id;
+      return {
+        id: existing.data.id,
+        kind: (existing.data.kind as RoomRecord["kind"]) ?? null,
+        created: false,
+      };
     }
-    return update.data.id;
+    return {
+      id: update.data.id,
+      kind: (update.data.kind as RoomRecord["kind"]) ?? null,
+      created: false,
+    };
   }
 
-  return existing.data.id;
+  return {
+    id: existing.data.id,
+    kind: (existing.data.kind as RoomRecord["kind"]) ?? null,
+    created: false,
+  };
 }
 
 export async function syncRoomMembers(
@@ -221,12 +291,86 @@ export async function syncRoomMembers(
   }
 }
 
+export type RoomState = {
+  roomId: string;
+  roomKind: RoomRecord["kind"] | null;
+  created: boolean;
+};
+
+export type MessageRecordInput = {
+  roomId: string;
+  messageId: string;
+  senderInboxId: string;
+  senderAddress: string | null;
+  contentType: string;
+  content: string;
+  sentAt: string;
+};
+
+export async function ensureRoomState(
+  supabase: SupabaseClient,
+  conversationId: string,
+  metadata: { name?: string; description?: string; imageUrl?: string },
+  lastMessageAt: string,
+  members: MemberIdentity[],
+  options: RoomRecordOptions = {},
+): Promise<RoomState | null> {
+  const record = await ensureRoomRecord(
+    supabase,
+    conversationId,
+    metadata,
+    lastMessageAt,
+    {
+      ...options,
+      participantInboxIds: options.participantInboxIds ?? members.map((member) => member.inboxId),
+    },
+  );
+  if (!record) return null;
+
+  await syncRoomMembers(supabase, record.id, members);
+
+  return { roomId: record.id, roomKind: record.kind ?? null, created: record.created };
+}
+
+export async function upsertMessageRecord(
+  supabase: SupabaseClient,
+  payload: MessageRecordInput,
+) {
+  return supabase
+    .from("messages")
+    .upsert(
+      {
+        room_id: payload.roomId,
+        xmtp_message_id: payload.messageId,
+        sender_inbox_id: payload.senderInboxId,
+        sender_address: payload.senderAddress,
+        content_type: payload.contentType,
+        content: payload.content,
+        sent_at: payload.sentAt,
+      },
+      { onConflict: "xmtp_message_id", ignoreDuplicates: true },
+    );
+}
+
 export async function resolveMemberIdentities(
   client: Client,
   conversation: Conversation,
   inboxIds: string[],
 ) {
   const unique = new Set(inboxIds);
+
+  const normalizedBase = inboxIds.map((id) => normalizeInboxId(id)).filter(Boolean) as string[];
+  const cacheEntry = memberIdentityCache.get(conversation.id);
+  const now = Date.now();
+
+  if (cacheEntry && cacheEntry.expiresAt > now) {
+    const hasAllBase = normalizedBase.every((id) =>
+      cacheEntry.members.some((member) => member.inboxId === id),
+    );
+    if (hasAllBase) {
+      return cacheEntry.members;
+    }
+  }
 
   let conversationMembers: Awaited<ReturnType<Conversation["members"]>> = [];
   try {
@@ -260,7 +404,7 @@ export async function resolveMemberIdentities(
     for (const state of states ?? []) {
       const normalizedInboxId = normalizeInboxId(state.inboxId);
       const identity = extractIdentity(state.identifiers);
-      const existing =
+      const existingIdentity =
         identityMap.get(normalizedInboxId) ??
         ({
           inboxId: normalizedInboxId,
@@ -268,25 +412,40 @@ export async function resolveMemberIdentities(
           basename: null,
           ensName: null,
         } as MemberIdentity);
-      identityMap.set(normalizedInboxId, mergeIdentity(existing, identity));
+      identityMap.set(normalizedInboxId, mergeIdentity(existingIdentity, identity));
     }
   } catch (error) {
     console.warn("failed to resolve inbox identities", error);
   }
 
-  return uniqueRaw.map((rawId) => {
+  const members = uniqueRaw.map((rawId) => {
     const normalized = lowerMap.get(rawId) ?? normalizeInboxId(rawId);
-    const existing = identityMap.get(normalized);
+    const fallbackLower = typeof rawId === "string" ? rawId.toLowerCase() : undefined;
+    const lookupKey = normalized || fallbackLower;
+    const existingIdentity = lookupKey ? identityMap.get(lookupKey) : undefined;
     return (
-      existing ?? {
-        inboxId: normalized,
+      existingIdentity ?? {
+        inboxId: lookupKey ?? normalized ?? (typeof rawId === "string" ? rawId : ""),
         address: null,
         basename: null,
         ensName: null,
       }
     );
   });
+
+  memberIdentityCache.set(conversation.id, {
+    expiresAt: now + MEMBER_CACHE_TTL_MS,
+    members,
+  });
+
+  return members;
 }
+
+const MEMBER_CACHE_TTL_MS = 30_000;
+const memberIdentityCache = new Map<
+  string,
+  { expiresAt: number; members: MemberIdentity[] }
+>();
 
 export async function collectConversationMetadata(conversation: Conversation) {
   if (conversation instanceof Group) {

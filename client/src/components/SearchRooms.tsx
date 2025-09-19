@@ -10,11 +10,29 @@ export default function SearchRooms({ onOpen }: { onOpen: (room: Room) => void }
   const debounced = useDebounce(q, 250);
 
   useEffect(() => {
-    (async () => {
-      if (!debounced) return setResults([]);
-      const data = await searchRooms(debounced);
-      setResults(data);
-    })();
+    if (!debounced) {
+      setResults([]);
+      return;
+    }
+
+    let cancelled = false;
+    const run = async () => {
+      try {
+        const data = await searchRooms(debounced);
+        if (!cancelled) setResults(data);
+      } catch (error) {
+        if (!cancelled) {
+          console.error("Room search failed", error);
+          setResults([]);
+        }
+      }
+    };
+
+    void run();
+
+    return () => {
+      cancelled = true;
+    };
   }, [debounced]);
 
   return (

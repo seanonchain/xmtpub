@@ -53,19 +53,19 @@ Authoritative task list for this repo. Keep this file current. New work must be 
   - Test Plan: Insert a `messages` row; observe UI update without reload.
   - Notes: `supabase/apply.ts` automatically adds the tables to `supabase_realtime` publication.
 
-- [ ] Configure environment variables
+- [x] Configure environment variables
   - Owner: @agent.base.eth
   - Package(s): client, server
   - Description: Populate `.env` files with Supabase URL/keys and OnchainKit API key for local dev.
   - Acceptance Criteria: `bun run dev` starts without missing env warnings; client loads rooms data.
   - Test Plan: Launch dev stack; verify wallet connect renders and Supabase queries succeed.
 
-- [ ] Porto wallet integration QA
+- [ ] Base sign-in QA
   - Owner: @agent.base.eth
   - Package(s): client
-  - Description: Exercise the Porto + OnchainKit flow end-to-end to confirm `useSignMessage` works with the injected connector.
-  - Acceptance Criteria: Porto shows as a connect option, signs a Trollbox message, and Supabase records the post.
-  - Test Plan: `bun --cwd client run dev`, connect via Porto, send Trollbox message, confirm realtime update.
+  - Description: Exercise the Base Account + OnchainKit flow end-to-end to confirm Sign in with Base requests a fresh nonce, verifies on the server, registers an XMTP identity, and the wallet can post to the Trollbox without another signature prompt.
+  - Acceptance Criteria: Base Account shows as a connect option, completes SIWB, Trollbox submission succeeds without an extra `signMessage` prompt, and Supabase records the post with the expected basename/address.
+  - Test Plan: `bun --cwd client run dev`, connect via Base Account, complete SIWB, send Trollbox message, confirm realtime update and absence of a second signature dialog.
 
 - [ ] Enable HTTPS for dev (WebAuthn)
   - Owner: @agent.base.eth

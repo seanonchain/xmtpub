@@ -3,6 +3,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { createPublicClient, http } from "viem";
 import { base } from "viem/chains";
+import { setCookie, deleteCookie, getCookie } from "hono/cookie";
+import { createSession, deleteSession as clearSession, SESSION_COOKIE } from "../session";
 
 const nonces = new Set<string>();
 const publicClient = createPublicClient({ chain: base, transport: http() });
@@ -62,10 +64,27 @@ export function authRoute(app: Hono) {
       return c.json({ error: "Invalid signature" }, 401);
     }
 
-    // TODO: Issue a real session token or JWT.
+    const { token } = createSession(address);
+    const isSecure = c.req.url.startsWith("https://");
+    setCookie(c, SESSION_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "Lax",
+      secure: isSecure,
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7, // 7 days
+    });
+
+    return c.json({ ok: true });
+  });
+
+  r.post("/logout", (c) => {
+    const sessionToken = getCookie(c, SESSION_COOKIE);
+    if (sessionToken) {
+      clearSession(sessionToken);
+    }
+    deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.json({ ok: true });
   });
 
   app.route("/api/auth", r);
 }
-

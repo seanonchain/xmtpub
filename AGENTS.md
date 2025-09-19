@@ -8,9 +8,9 @@
 
 ## Runtime Architecture
 - **Agent → Supabase**: `agent/src/index.ts` streams XMTP traffic, filters text messages, optionally invokes OpenAI tools (create groups, add members, etc.), then persists each XMTP message. TODOs note that room/membership upserts are still pending.
-- **Server → Supabase**: `server/src/routes/trollbox.ts` exposes `POST /api/trollbox`. It verifies an EOA signature (`xmtpub.com|trollbox|<message>`) before inserting into `trollbox_messages`.
+- **Server → Supabase**: `server/src/routes/trollbox.ts` exposes `POST /api/trollbox`. It now reads the Base Account session cookie set during `/api/auth/verify` (no per-message signature) before inserting into `trollbox_messages`.
 - **Client ← Supabase**: Frontend queries and subscribes to `rooms`, `messages`, and `trollbox_messages`. Hooks in `client/src/lib` encapsulate pagination, search, and realtime listeners.
-- **Wallet Auth**: Wagmi + OnchainKit + Porto provide Base-chain wallet connect/signing so users can post to Trollbox.
+- **Wallet Auth**: Wagmi’s `baseAccount` connector plus Coinbase OnchainKit provide Base-chain wallet connect/signing so users can post to Trollbox.
 
 ### XMTP SDK Usage
 - We standardize on `@xmtp/node-sdk` across surfaces: the agent and server import the Node build, while the web client consumes the browser build from the same package to avoid the legacy `@xmtp/xmtp-js` dependency.
@@ -19,23 +19,28 @@
 - **client/** (Vite + React 19)
   - Routes in `client/src/routes` render a three-column layout: room lists, the active chat transcript, and the Trollbox panel.
   - `useInfiniteRooms`, `useRoomMessages`, and `useTrollboxRealtime` provide Supabase-backed data with realtime updates.
-  - Coinbase OnchainKit handles identity display (`DisplayName`, header wallet dropdown) while Porto exposes an injected connector compatible with Wagmi.
+  - Coinbase OnchainKit handles identity display (`DisplayName`, header wallet dropdown) while the `baseAccount` connector supplies Sign in with Base capabilities to Wagmi.
   - Chat transcripts and composers reuse conversation/prompt components adapted from Vercel’s x402 AI starter for consistent styling across rooms and the Trollbox.
   - Searching uses the `room_search_index` materialized view (FTS) with fallback to `ILIKE`.
+  - Successful Base sign-in now seeds an XMTP v3 identity via `ensureXmtpIdentity` and establishes a session cookie used for Trollbox posts (no per-message signatures).
 
 - **server/** (Hono API)
-  - `server/src/index.ts` bootstraps Hono with CORS, a hello route, and mounts `trollboxRoute` when Supabase creds exist.
+  - `server/src/index.ts` bootstraps Hono with CORS, a hello route, and mounts `trollboxRoute` when Supabase creds exist, exporting the configured app + runtime env.
   - `env.ts`/`env.test.ts` enforce required Supabase env vars; defaults let basic routes run without Supabase during dev.
   - `serverSupabase` creates a service-role Supabase client for server-only writes.
+  - `server/src/serve.ts` is the Bun entry that `bun run dev` watches; it reuses a cached `Bun.serve` handle (`globalThis.__xmtpubServer`) so hot reloads don’t trip `EADDRINUSE`.
+  - `trollboxRoute` now trusts the Base Account session cookie set during `/api/auth/verify`; per-message EOA signatures are no longer required.
 
 - **agent/** (XMTP automation)
   - Validates env for XMTP keys, Supabase, and OpenAI (`agent/src/env.ts`).
   - Creates an XMTP client with encrypted local db, syncs history, streams messages, and pipes content through the Vercel AI SDK (`streamText`) using GPT-5 mini.
   - Tooling (`agent/src/tools.ts`) supports group creation, membership changes, metadata updates, and sending replies. Logs tool usage per step.
   - Persists rooms, membership rosters, and message history into Supabase; remaining TODOs focus on smarter routing/response behaviour. Supabase service-role credentials are required.
+  - Core identity helpers (`normalizeInboxId`, `resolveMemberIdentities`, `ensureRoomRecord`, etc.) live in `agent/src/xmtp.ts` and are shared between the main loop and tools.
 
 - **shared/**
   - Exposes `createSigner` and encryption-key helpers for XMTP along with shared types (e.g., `ApiResponse`).
+  - `shared/src/x402/` centralizes Coinbase CDP wallet bootstrap, `wrapFetchWithPayment`/`withPaymentClient`, and uniform receipt parsing for all packages.
   - Bun tests cover signer compatibility with Viem and encryption key validation.
 
 ## Supabase Schema Highlights (`supabase/schema.sql`)
@@ -57,21 +62,21 @@
   - Public clients use the anon key (read-only); server and agent use the service role for inserts.
 
 ## Environment Contracts
-- Client expects `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_PUBLIC_ONCHAINKIT_API_KEY`. HTTPS is required for Porto/WebAuthn during dev (see TODO about `vite-plugin-mkcert`).
+- Client expects `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_PUBLIC_ONCHAINKIT_API_KEY`. HTTPS is still required for wallet WebAuthn during dev (see TODO about `vite-plugin-mkcert`).
 - Server requires `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and optional `PORT`.
 - Agent requires XMTP wallet + DB encryption keys, Supabase creds, OpenAI key, and `XMTP_ENV` selection.
 
 ## Operational Notes
 - Realtime must be enabled in Supabase on `rooms`, `messages`, `trollbox_messages` for the UI to live-update.
-- Trollbox signing uses Wagmi’s `useSignMessage`; server replays the same message prefix to prevent signature reuse for other actions.
+- Trollbox posts rely on the Base Account session cookie; after sign-in the client sends messages directly without re-signing each submission.
 - Agent currently responds to every inbound text; TODOs call out the need for DM/mention routing and richer persistence.
 - `TODOS.md` enumerates remaining scoped tasks—keep it authoritative when reprioritising work.
 
 ## x402 Payments Integration
 - See `client/vercel-labs-x402-ai-starter-example.txt` for a comprehensive pattern: Coinbase CDP wallets, `x402-next` middleware, and payment metadata surfaced to the UI via `_meta["x402.payment-response"]`.
-- Mirror the reference’s `getOrCreatePurchaserAccount`/`getOrCreateSellerAccount` helpers with `@coinbase/cdp-sdk` so the agent can fund purchases and collect receipts. Add `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`, `CDP_WALLET_SECRET`, and `NETWORK` to the agent env contract.
-- When issuing paid HTTP calls, wrap `fetch` with `wrapFetchWithPayment` from `x402-fetch` so the settlement happens automatically and the receipt travels with the response payload.
-- For paid MCP/agent tools, wrap clients with `withPayment` from `x402-mcp` (or similar) and propagate the payment metadata into the tool result before handing it back to the model.
+- `shared/src/x402/index.ts` provisions purchaser/seller CDP accounts, wraps `wrapFetchWithPayment`, and normalises receipts—always pull your payment context from there so agent/server logic stays in sync.
+- Agents should call `createPaymentContext(env)` (re-exported via `agent/src/payments.ts`) to obtain `wrapFetch`, `withPaymentClient`, and receipt subscribers. Add `CDP_API_KEY_ID`, `CDP_API_KEY_SECRET`, `CDP_WALLET_SECRET`, and `NETWORK` to the agent env contract.
+- For paid MCP/agent tools, wrap clients with `withPayment` (exposed via the shared helper) and propagate the payment metadata into the tool result before handing it back to the model.
 - On successful payment, persist/log the receipt (tx hash, network, amount) and trigger the agreed follow-up action (e.g., call an API or internal tool). Handlers must be idempotent to cope with AI retries.
 
 ## Agent Reactions & Status Signals
@@ -127,6 +132,7 @@ NEVER use grep for project-wide searches (slow, ignores .gitignore). ALWAYS use 
 - Environment: client reads `VITE_*` (e.g., `VITE_SERVER_URL`); set in `.env.local`.
 - Do not commit `.env*`. Turbo watches env files but they should remain local.
 - Validate server endpoints locally at `http://localhost:3000` (default) or your configured port.
+- After any code change, run `bun run update:changelog` (or edit `CHANGELOG.md` manually) so the changelog stays current.
 
 ### Task Tracking (TODOS.md)
 - Read and maintain `TODOS.md` at the repo root.

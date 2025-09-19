@@ -9,8 +9,11 @@
     "test": "bun test"
   },
   "dependencies": {
+    "@coinbase/cdp-sdk": "*",
     "@xmtp/node-sdk": "*",
-    "viem": "*"
+    "viem": "*",
+    "x402-fetch": "*",
+    "x402-mcp": "*"
   },
   "devDependencies": {
     "typescript": "*"

@@ -7,16 +7,34 @@ export function useRoomMessages(roomId?: string) {
   const [loading, setLoading] = useState(false);
 
   const loadInitial = useCallback(async () => {
-    if (!roomId) return;
+    if (!roomId) {
+      setMessages([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
-    const { data } = await supabase
-      .from("messages")
-      .select("*")
-      .eq("room_id", roomId)
-      .order("sent_at", { ascending: false })
-      .limit(100);
-    setMessages((data ?? []).reverse());
-    setLoading(false);
+    try {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("*")
+        .eq("room_id", roomId)
+        .order("sent_at", { ascending: false })
+        .limit(100);
+
+      if (error) {
+        console.error("Failed to load room messages", error.message);
+        setMessages([]);
+        return;
+      }
+
+      setMessages((data ?? []).reverse());
+    } catch (error) {
+      console.error("Unexpected error loading room messages", error);
+      setMessages([]);
+    } finally {
+      setLoading(false);
+    }
   }, [roomId]);
 
   useEffect(() => {

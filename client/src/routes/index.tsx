@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Header from "@/components/Header";
 import RecentRooms from "@/components/RecentRooms";
 import InfiniteRoomList from "@/components/InfiniteRoomList";
@@ -8,6 +8,7 @@ import ChatView from "@/components/ChatView";
 import Trollbox from "@/components/Trollbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { Room } from "@/lib/types";
+import { UnicornBackground } from "@/components/UnicornBackground";
 
 export const Route = createFileRoute("/")({
   component: Index,
@@ -15,29 +16,68 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const [openRoom, setOpenRoom] = useState<Room | null>(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const handleToggleMobileMenu = useCallback(() => {
+    setIsMobileMenuOpen((prev) => !prev);
+  }, []);
+
+  const handleCloseMobileMenu = useCallback(() => {
+    setIsMobileMenuOpen(false);
+  }, []);
+
+  const handleOpenRoom = useCallback(
+    (room: Room) => {
+      setOpenRoom(room);
+      setIsMobileMenuOpen(false);
+    },
+    [],
+  );
 
   return (
-    <div className="flex h-screen flex-col bg-background">
-      <Header />
-      <div className="flex flex-1 overflow-hidden">
-        <aside className="hidden w-80 flex-col border-r bg-muted/30 md:flex">
+    <div className="relative flex h-screen flex-col bg-background/70">
+      <UnicornBackground />
+      <div className="relative z-10 px-4 pt-4 md:px-8 md:pt-6">
+        <Header isMobileMenuOpen={isMobileMenuOpen} onToggleMobileMenu={handleToggleMobileMenu} />
+      </div>
+      {isMobileMenuOpen ? (
+        <div id="mobile-nav" className="relative z-10 md:hidden">
+          <ScrollArea className="max-h-[60vh] border-b bg-background/80 px-4 py-4 shadow-lg backdrop-blur">
+            <div className="space-y-6">
+              <RecentRooms onOpen={handleOpenRoom} />
+              <SearchRooms onOpen={handleOpenRoom} />
+              <InfiniteRoomList onOpen={handleOpenRoom} />
+            </div>
+          </ScrollArea>
+        </div>
+      ) : null}
+      <div className="relative z-10 flex flex-1 overflow-hidden px-4 pb-6 md:px-8">
+        <aside className="hidden w-80 flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:flex">
           <ScrollArea className="flex-1">
             <div className="space-y-6 p-4">
-              <RecentRooms onOpen={setOpenRoom} />
-              <SearchRooms onOpen={setOpenRoom} />
-              <InfiniteRoomList onOpen={setOpenRoom} />
+              <RecentRooms onOpen={handleOpenRoom} />
+              <SearchRooms onOpen={handleOpenRoom} />
+              <InfiniteRoomList onOpen={handleOpenRoom} />
             </div>
           </ScrollArea>
         </aside>
-        <main className="flex-1 overflow-hidden bg-muted/10 p-4">
+        <main className="hidden flex-1 overflow-hidden rounded-xl border border-white/10 bg-background/75 p-4 shadow-lg backdrop-blur md:block">
           <ChatView room={openRoom} />
         </main>
-        <section className="hidden w-[24rem] flex-col border-l bg-muted/30 lg:flex">
+        <section className="hidden w-[24rem] flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur lg:flex">
           <Trollbox />
         </section>
+        <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:hidden" onClick={handleCloseMobileMenu}>
+          <div className="flex-1 overflow-y-auto p-4">
+            <Trollbox />
+          </div>
+          {openRoom ? (
+            <div className="flex-1 overflow-y-auto border-t border-white/10 px-4 pb-4 pt-4">
+              <ChatView room={openRoom} />
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
 }
-
-export default Index;

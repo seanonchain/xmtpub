@@ -20,13 +20,7 @@ type MessageRow = {
   sent_at: string | null;
 };
 
-const defineTool = tool as unknown as <TParams extends z.ZodTypeAny, TResult>(config: {
-  description: string;
-  inputSchema: TParams;
-  execute: (input: z.infer<TParams>) => Promise<TResult>;
-}) => ReturnType<typeof tool>;
-
-type DefinedTool = ReturnType<typeof defineTool>;
+type DefinedTool = ReturnType<typeof tool>;
 type ToolSet = Record<string, DefinedTool>;
 
 export type ToolAction = {
@@ -106,7 +100,7 @@ export const tools = (
   client: Client,
   supabase: SupabaseClient,
 ) => {
-  const sendMessageTool = defineTool({
+  const sendMessageTool = tool({
     description:
       "Queue a message for delivery to the specified conversation after the current turn completes.",
     inputSchema: z.object({
@@ -117,7 +111,7 @@ export const tools = (
       queueMessageAction(conversationId, text),
   });
 
-  const summarizeTool = defineTool({
+  const summarizeTool = tool({
     description:
       "Summarize an XMTP conversation by retrieving recent messages and participant context so you can mediate fairly.",
     inputSchema: z.object({
@@ -238,7 +232,7 @@ export const tools = (
     },
   });
 
-  const startConversationTool = defineTool({
+  const startConversationTool = tool({
     description:
       "Schedule an opening message to a conversation (typically a newly created group). Message is delivered after this turn completes.",
     inputSchema: z.object({
@@ -249,7 +243,7 @@ export const tools = (
       queueMessageAction(conversationId, text),
   });
 
-  const inviteMembersTool = defineTool({
+  const inviteMembersTool = tool({
     description:
       "Invite additional inbox IDs to an existing agent-managed group and update Supabase membership records.",
     inputSchema: z.object({ groupId: z.string(), inboxIds: z.array(z.string()).min(1) }),
@@ -294,7 +288,7 @@ export const tools = (
   });
 
 
-  const fullHistoryTool = defineTool({
+  const fullHistoryTool = tool({
     description: "Fetch the entire conversation history from Supabase when the agent needs more context.",
     inputSchema: z.object({ conversationId: z.string() }),
     execute: async ({ conversationId }: { conversationId: string }) => {
@@ -335,7 +329,7 @@ export const tools = (
     },
   });
 
-  const checkSuperAdminTool = defineTool({
+  const checkSuperAdminTool = tool({
     description:
       "Check whether an inbox ID has super admin permissions for a group, promoting the room when needed.",
     inputSchema: z.object({ conversationId: z.string(), inboxId: z.string().optional() }),
@@ -370,7 +364,7 @@ export const tools = (
   const adminTools: ToolSet = {
     full_history: fullHistoryTool,
     check_super_admin: checkSuperAdminTool,
-    create_group: defineTool({
+    create_group: tool({
       description:
         "Create a new XMTP group conversation. Provide inboxIds for all initial members (the agent is included automatically).",
       inputSchema: z.object({
@@ -381,17 +375,20 @@ export const tools = (
           .string()
           .regex(HTTP_URL_REGEX, "Expected an http(s) URL")
           .nullable(),
+        originatingConversationId: z.string().nullable().optional(),
       }),
       execute: async ({
         inboxIds,
         name,
         description,
         image,
+        originatingConversationId,
       }: {
         inboxIds: string[];
         name: string | null;
         description: string | null;
         image: string | null;
+        originatingConversationId?: string | null;
       }) => {
         const normalizedSelf = normalizeInboxId(client.inboxId);
         const unique = new Map<string, string>();
@@ -414,7 +411,7 @@ export const tools = (
         });
 
         const createdAt = new Date().toISOString();
-        const roomId = await ensureRoomRecord(
+        const roomRecord = await ensureRoomRecord(
           supabase,
           group.id,
           {
@@ -423,13 +420,17 @@ export const tools = (
             imageUrl: group.imageUrl ?? undefined,
           },
           createdAt,
+          {
+            participantInboxIds: memberIds.map(normalizeInboxId),
+            originatingConversationId: originatingConversationId ?? null,
+          },
         );
 
-        if (roomId) {
+        if (roomRecord) {
           const markKind = await supabase
             .from("rooms")
             .update({ kind: "superadmin" })
-            .eq("id", roomId);
+            .eq("id", roomRecord.id);
           if (markKind.error) {
             console.warn("Failed to mark room as superadmin", markKind.error.message);
           }
@@ -442,13 +443,14 @@ export const tools = (
             baseInboxes.push(client.inboxId);
           }
           const identities = await resolveMemberIdentities(client, group, baseInboxes);
-          await syncRoomMembers(supabase, roomId, identities);
+          await syncRoomMembers(supabase, roomRecord.id, identities);
         }
 
         return {
           conversationId: group.id,
-          roomId: roomId ?? null,
+          roomId: roomRecord?.id ?? null,
           name: group.name ?? null,
+          originatingConversationId: originatingConversationId ?? null,
         };
       },
     }),
@@ -459,7 +461,7 @@ export const tools = (
     summarize_and_report: summarizeTool,
     start_conversation: startConversationTool,
 
-    update_group_metadata: defineTool({
+    update_group_metadata: tool({
         description: "Update group metadata (name, description, image)",
         inputSchema: z.object({
           groupId: z.string(),

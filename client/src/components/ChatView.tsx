@@ -36,6 +36,10 @@ type ChatViewProps = {
   room: Room | null;
 };
 
+type SuggestionRequestPayload = {
+  messages?: Array<{ role?: string; content?: unknown }>;
+};
+
 export default function ChatView({ room }: ChatViewProps) {
   const roomId = room?.id;
   const { messages, loading } = useRoomMessages(roomId);
@@ -43,10 +47,33 @@ export default function ChatView({ room }: ChatViewProps) {
   const fetcher = useMemo(() => {
     const handler = (async (_input: RequestInfo, init?: RequestInit) => {
       const encoder = new TextEncoder();
-      const payload = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-      const userMessages: Array<{ role: string; content: string }> | undefined = payload?.messages;
-      const latestUserMessage = userMessages?.slice().reverse().find((item) => item.role === "user");
-      const trimmed = latestUserMessage?.content?.trim();
+
+      let payload: SuggestionRequestPayload | undefined;
+      if (typeof init?.body === "string") {
+        try {
+          const parsed = JSON.parse(init.body);
+          if (parsed && typeof parsed === "object") {
+            payload = parsed as SuggestionRequestPayload;
+          }
+        } catch (error) {
+          console.warn("ChatView fetcher failed to parse payload", error);
+        }
+      }
+
+      const userMessages = Array.isArray(payload?.messages) ? payload.messages : undefined;
+
+      let latestUserMessage: string | undefined;
+      if (userMessages) {
+        for (let i = userMessages.length - 1; i >= 0; i -= 1) {
+          const entry = userMessages[i];
+          if (entry?.role === "user" && typeof entry.content === "string") {
+            latestUserMessage = entry.content;
+            break;
+          }
+        }
+      }
+
+      const trimmed = latestUserMessage?.trim();
       const sanitized = trimmed ? trimmed.replace(/\s+/g, " ") : undefined;
       const summary = sanitized ? sanitized.slice(0, 180) : "";
       const acknowledgment = sanitized

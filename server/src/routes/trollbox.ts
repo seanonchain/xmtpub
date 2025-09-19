@@ -1,20 +1,26 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { verifyMessage } from "viem";
+import { getCookie } from "hono/cookie";
 import { serverSupabase } from "../supabase";
+import { getSession, SESSION_COOKIE } from "../session";
 
 export function trollboxRoute(app: Hono, supabaseUrl: string, serviceKey: string) {
   const r = new Hono();
+  const supabase = serverSupabase(supabaseUrl, serviceKey);
 
   const Body = z.object({
-    address: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
     message: z.string().min(1).max(2000),
-    signature: z.string().min(1),
     basename: z.string().optional(),
     ens_name: z.string().optional(),
   });
 
   r.post("/", async (c) => {
+    const sessionToken = getCookie(c, SESSION_COOKIE);
+    const session = getSession(sessionToken);
+    if (!session) {
+      return c.json({ error: "Not authenticated" }, 401);
+    }
+
     let json: unknown;
     try {
       json = await c.req.json();
@@ -28,17 +34,8 @@ export function trollboxRoute(app: Hono, supabaseUrl: string, serviceKey: string
     }
     const data = parsed.data;
 
-    const ok = await verifyMessage({
-      address: data.address as `0x${string}`,
-      message: `xmtpub.com|trollbox|${data.message}`,
-      signature: data.signature as `0x${string}`,
-    });
-
-    if (!ok) return c.json({ error: "Invalid signature" }, 401);
-
-    const supabase = serverSupabase(supabaseUrl, serviceKey);
     const { error } = await supabase.from("trollbox_messages").insert({
-      sender_address: data.address.toLowerCase(),
+      sender_address: session.address,
       basename: data.basename ?? null,
       ens_name: data.ens_name ?? null,
       content: data.message,
@@ -50,4 +47,3 @@ export function trollboxRoute(app: Hono, supabaseUrl: string, serviceKey: string
 
   app.route("/api/trollbox", r);
 }
-

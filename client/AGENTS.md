@@ -8,6 +8,7 @@
 
 ## Client Development Notes
 - Supabase client lives in `client/src/lib/supabase.ts`; it disables session persistence. Prefer using the shared instance rather than recreating clients per hook.
+- Wallet auth flows rely solely on the Base Account connector. `BaseSignInButton` requests the SIWB capability, verifies through `@/lib/base-auth`, and the header hides the button whenever the connector reports an active session.
 - Data hooks (`useInfiniteRooms`, `useRoomMessages`, `useTrollboxRealtime`) already wire realtime subscriptions. When adding hooks ensure you unsubscribe on cleanup—follow the existing pattern with `supabase.removeChannel`.
 - Search routes (`searchRooms`) expect the `room_search_index` materialized view to stay fresh. If you add new fields, update the view and the search helper together.
 - UI primitives under `client/src/components/chat/` originate from Vercel's x402 starter. When extending conversation UIs, reuse these components so styling stays consistent.
