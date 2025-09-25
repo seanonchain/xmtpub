@@ -9,38 +9,72 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as GridRouteImport } from './routes/grid'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as GridIndexRouteImport } from './routes/grid/index'
+import { Route as GridIRouteImport } from './routes/grid.$i'
 
+const GridRoute = GridRouteImport.update({
+  id: '/grid',
+  path: '/grid',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GridIndexRoute = GridIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GridRoute,
+} as any)
+const GridIRoute = GridIRouteImport.update({
+  id: '/$i',
+  path: '/$i',
+  getParentRoute: () => GridRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/grid': typeof GridRouteWithChildren
+  '/grid/$i': typeof GridIRoute
+  '/grid/': typeof GridIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/grid/$i': typeof GridIRoute
+  '/grid': typeof GridIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/grid': typeof GridRouteWithChildren
+  '/grid/$i': typeof GridIRoute
+  '/grid/': typeof GridIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/grid' | '/grid/$i' | '/grid/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/grid/$i' | '/grid'
+  id: '__root__' | '/' | '/grid' | '/grid/$i' | '/grid/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  GridRoute: typeof GridRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/grid': {
+      id: '/grid'
+      path: '/grid'
+      fullPath: '/grid'
+      preLoaderRoute: typeof GridRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +82,38 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/grid/': {
+      id: '/grid/'
+      path: '/'
+      fullPath: '/grid/'
+      preLoaderRoute: typeof GridIndexRouteImport
+      parentRoute: typeof GridRoute
+    }
+    '/grid/$i': {
+      id: '/grid/$i'
+      path: '/$i'
+      fullPath: '/grid/$i'
+      preLoaderRoute: typeof GridIRouteImport
+      parentRoute: typeof GridRoute
+    }
   }
 }
 
+interface GridRouteChildren {
+  GridIRoute: typeof GridIRoute
+  GridIndexRoute: typeof GridIndexRoute
+}
+
+const GridRouteChildren: GridRouteChildren = {
+  GridIRoute: GridIRoute,
+  GridIndexRoute: GridIndexRoute,
+}
+
+const GridRouteWithChildren = GridRoute._addFileChildren(GridRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  GridRoute: GridRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

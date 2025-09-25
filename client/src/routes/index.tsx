@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import Header from "@/components/Header";
 import RecentRooms from "@/components/RecentRooms";
@@ -39,6 +39,14 @@ function Index() {
       <UnicornBackground />
       <div className="relative z-10 px-4 pt-4 md:px-8 md:pt-6">
         <Header isMobileMenuOpen={isMobileMenuOpen} onToggleMobileMenu={handleToggleMobileMenu} />
+        <div className="mt-4">
+          <Link
+            to="/grid"
+            className="inline-block rounded-md bg-primary px-3 py-1 text-sm font-medium text-primary-foreground hover:opacity-90"
+          >
+            Open Grid
+          </Link>
+        </div>
       </div>
       {isMobileMenuOpen ? (
         <div id="mobile-nav" className="relative z-10 md:hidden">
