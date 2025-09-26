@@ -59,7 +59,7 @@ export const HexagonalCardLayout: React.FC<{ className?: string; forceShaderInde
 
   // Only intercept clicks for blank (purchasable) hexagons.
   // Active hexagons use built-in shader expansion/fullscreen behavior.
-  const handleHexagonClick = useCallback((hex: HexCoordinate, data: { state: 'active' | 'blank' | 'empty' }) => {
+  const handleHexagonClick = useCallback((hex: HexCoordinate, data: { state: 'active' | 'blank' | 'empty' | 'void' }) => {
     if (data.state === 'blank') {
       setPurchaseModal(hex);
     }
@@ -103,6 +103,7 @@ export const HexagonalCardLayout: React.FC<{ className?: string; forceShaderInde
         onHexagonClick={handleHexagonClick}
         onPurchaseHexagon={handlePurchaseHexagon}
         forceShaderIndex={forceShaderIndex}
+        purchaseModalOpen={!!purchaseModal}
       />
       
       {purchaseModal && (

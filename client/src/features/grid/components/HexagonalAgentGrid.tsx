@@ -5,7 +5,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import HexagonCellRefactored from './HexagonCellRefactored';
-type HexagonState = 'active' | 'blank' | 'empty';
+type HexagonState = 'active' | 'blank' | 'empty' | 'void';
 import { hexToPixel, hexToKey, getCenterHexagonPositions } from '../lib/hexagonal/coordinates';
 import type { HexCoordinate, HexagonLayout } from '../lib/hexagonal/coordinates';
 import { findBlankHexagons } from '../lib/hexagonal/neighbors';
@@ -65,6 +65,8 @@ export interface HexagonalAgentGridProps {
   initialPattern?: 'default' | 'centerOnly';
   // When provided, all active tiles use this shader index
   forceShaderIndex?: number;
+  // Whether the purchase modal is currently open (pauses hover collapse)
+  purchaseModalOpen?: boolean;
 }
 
 export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
@@ -72,7 +74,8 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
   onHexagonClick,
   className,
   initialPattern = 'default',
-  forceShaderIndex
+  forceShaderIndex,
+  purchaseModalOpen = false
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const animationFrameRef = useRef<number | null>(null);
@@ -224,9 +227,9 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
       };
     }
     
-    // Default to empty
+    // Default to void (background beyond blanks): unclickable, no shader
     return {
-      state: 'empty',
+      state: 'void',
       shaderIndex: 0,
       colors: { phases: [], names: [] }
     };
@@ -349,6 +352,15 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
     animationFrameRef.current = requestAnimationFrame(animate);
   }, [gridState.isDragging, animate]);
 
+  // Collapse any hovered blank when leaving the grid area entirely
+  const handleContainerLeave = useCallback(() => {
+    if (!expandedHexagon) return;
+    if (purchaseModalOpen) return;
+    if (blankHexagons.has(expandedHexagon)) {
+      setExpandedHexagon(null);
+    }
+  }, [expandedHexagon, blankHexagons, purchaseModalOpen]);
+
   // Cleanup animation on unmount
   useEffect(() => {
     return () => {
@@ -400,7 +412,7 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerLeave={handlePointerUp}
+        onPointerLeave={handleContainerLeave}
       >
         <div
           className="grid-content"
@@ -441,6 +453,7 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
                     shaderIndex={data.shaderIndex}
                     colors={data.colors.phases}
                     colorNames={data.colors.names}
+                    purchaseModalOpen={purchaseModalOpen}
                     position={{ q: hex.q, r: hex.r }}
                     size={HEX_SIZE}
                     width={HEX_WIDTH}

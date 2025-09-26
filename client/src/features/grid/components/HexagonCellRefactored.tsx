@@ -2,7 +2,7 @@
  * Refactored hexagon cell component with clean state management
  */
 
-import React, { useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import ShaderRenderer from '../lib/shaders/ShaderRenderer';
 import { phaseToRGB, rgbToString } from '../lib/colors/phaseToRGB';
@@ -11,7 +11,7 @@ import { HexagonTileState, ShaderViewState } from '../lib/hexagonal/shaderStates
 import { SHADER_NAMES } from '../lib/shaders/types';
 
 export interface HexagonCellProps {
-  state: 'active' | 'blank' | 'empty';
+  state: 'active' | 'blank' | 'empty' | 'void';
   shaderIndex?: number;
   colors?: number[]; // Phase values
   colorNames?: string[];
@@ -25,6 +25,7 @@ export interface HexagonCellProps {
   onCollapse?: () => void;
   onModalRequest?: () => void;
   onModalClose?: () => void;
+  purchaseModalOpen?: boolean;
   className?: string;
 }
 
@@ -41,14 +42,16 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
   onExpand,
   onModalRequest,
   onModalClose,
+  purchaseModalOpen,
 }) => {
   // Calculate dimensions
   const hexWidth = width ?? 2 * size;
   const hexHeight = height ?? Math.sqrt(3) * size;
   const shaderTimeOffset = useRef(Math.random() * 10);
+  const [hidePlus, setHidePlus] = useState(false);
   
   // Map state to enum
-  const tileState = state === 'empty' 
+  const tileState = (state === 'empty' || state === 'void') 
     ? HexagonTileState.Empty 
     : state === 'blank' 
       ? HexagonTileState.Blank 
@@ -63,11 +66,19 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
     onModalRequest,
     onModalClose
   });
+  // Reset plus when returning to hidden state
+  useEffect(() => {
+    if (animationState.viewState === ShaderViewState.Hidden && state === 'blank') {
+      setHidePlus(false);
+    }
+  }, [animationState.viewState, state]);
   
   // Get colors
-  const primaryColor = state === 'blank' 
+  const primaryColor = state === 'blank'
     ? { r: 160, g: 160, b: 160 }
-    : phaseToRGB(colors[0] || 0);
+    : state === 'void'
+      ? { r: 140, g: 140, b: 140 }
+      : phaseToRGB(colors[0] || 0);
   
   // Component event handlers
   const handleHexClick = (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -123,14 +134,24 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
           state === 'blank' && 'blank-purchasable'
         )}
         onMouseEnter={() => {
+          // For blank tiles: hover expands the shader
           if (state === 'blank' && animationState.viewState === ShaderViewState.Hidden) {
             onExpand?.();
           }
-        }}
-        onMouseLeave={() => {
-          if (state === 'blank' && animationState.viewState !== ShaderViewState.Hidden) {
+          // For active tiles: hovering should collapse any other expanded hex (e.g., a hovered blank elsewhere)
+          if (state === 'active' && !isExpanded) {
             onCollapse?.();
           }
+        }}
+        onMouseDown={() => {
+          // Hide plus immediately on press to mimic active behavior
+          if (state === 'blank') setHidePlus(true);
+        }}
+        onMouseLeave={() => {
+          if (state === 'blank' && !purchaseModalOpen && animationState.viewState !== ShaderViewState.Hidden) {
+            onCollapse?.();
+          }
+          if (state === 'blank') setHidePlus(false);
         }}
         onClick={handleHexClick}
         onKeyDown={(e) => {
@@ -142,15 +163,14 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
         role="button"
         tabIndex={0}
         aria-label={aria}
-        title={aria}
         aria-expanded={isExpanded}
-        aria-disabled={state === 'empty'}
+        aria-disabled={state === 'empty' || state === 'void'}
         style={{
           width: `${hexWidth}px`,
           height: `${hexHeight}px`,
           clipPath: `polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)`,
           opacity: state === 'empty' ? 0.3 : 1,
-          pointerEvents: state === 'empty' ? 'none' : 'auto',
+          pointerEvents: (state === 'empty' || state === 'void') ? 'none' : 'auto',
           cursor: animationState.viewState === ShaderViewState.Expanded ? 'pointer' : 'default',
           position: 'relative',
           zIndex: animationState.viewState === ShaderViewState.Expanded ? 9995 : 1
@@ -161,17 +181,17 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
           position: 'absolute',
           width: '100%',
           height: '100%',
-          background: state === 'empty' 
+          background: (state === 'empty')
             ? 'rgba(0, 0, 0, 0.3)'
-            : state === 'blank'
-            ? 'linear-gradient(135deg, rgba(40, 40, 40, 0.9) 0%, rgba(30, 30, 30, 0.9) 50%, rgba(20, 20, 20, 0.9) 100%)'
-            : 'linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 50%, #050505 100%)',
+            : (state === 'blank' || state === 'void')
+              ? 'linear-gradient(135deg, rgba(40,40,40,0.8) 0%, rgba(30,30,30,0.85) 50%, rgba(20,20,20,0.9) 100%)'
+              : 'linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 50%, #050505 100%)',
           // Background should be under the shimmer ::before overlay
           zIndex: 0
         }} />
         
         {/* Hexagon border */}
-        {state !== 'empty' && !animationState.shader.visible && (
+        {(state !== 'empty') && !animationState.shader.visible && (
           <svg 
             style={{
               position: 'absolute',
@@ -308,12 +328,16 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
             </div>
             
             {/* + for blank hexagons */}
-            {state === 'blank' && (
+            {state === 'blank' && !hidePlus && (
               <div style={{
                 position: 'absolute',
                 fontSize: '29px',
                 fontWeight: 'bold',
-                color: '#a0a098'
+                color: '#a0a098',
+                transform: `scale(${animationState.orb.scale})`,
+                opacity: animationState.orb.visible ? 1 : 0,
+                transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease-in',
+                pointerEvents: 'none'
               }}>+</div>
             )}
           </div>
