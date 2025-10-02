@@ -24,7 +24,7 @@ export function createScwSigner({
     type: "SCW",
     getIdentifier: () => ({
       identifier: address.toLowerCase(),
-      identifierKind: "Ethereum" as Identifier["identifierKind"],
+      identifierKind: ("Ethereum" as unknown) as Identifier["identifierKind"],
     }),
     signMessage: async (message: string) => {
       const signature = await walletClient.signMessage({

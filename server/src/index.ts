@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { loadEnv } from "./env";
 import { trollboxRoute } from "./routes/trollbox";
+import { shaderGifRoute } from "./routes/shaderGif";
 import { authRoute } from "./routes/auth";
 import type { ApiResponse } from "shared";
 
@@ -49,4 +50,7 @@ if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
   trollboxRoute(app, env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
+shaderGifRoute(app);
+
 export default app;
+

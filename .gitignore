@@ -44,6 +44,10 @@ bun.lockb
 
 # XMTP local data
 *.db3
+# SQLite Write-Ahead Logging sidecar files
+*.db3-shm
+*.db3-wal
+
 
 # Agent tasks
 tasks

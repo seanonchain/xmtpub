@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "dev": "bun --watch run src/serve.ts & tsc --watch",
-    "test": "bun test"
+    "test": "bun test",
+    "generate:shader-gif": "bun run scripts/generate-shader-gif.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "*",
@@ -15,7 +16,9 @@
     "@ai-sdk/openai": "*",
     "shared": "workspace:*",
     "viem": "*",
-    "zod": "*"
+    "zod": "*",
+    "playwright-core": "^1.48.0",
+    "gif-encoder-2": "^1.0.5"
   },
   "devDependencies": {
     "@types/bun": "*"

@@ -125,7 +125,7 @@ function createReceiptAwareFetch(
   const paidFetcher = wrapFetchWithPayment(fetchImpl, walletClient as any, options?.maxValue);
 
   const wrapped = (async (input, init) => {
-    const response = await paidFetcher(input, init);
+    const response = await paidFetcher(input as Request | string, init);
     const receipt = parsePaymentReceipt(response);
 
     if (receipt) {

@@ -5,10 +5,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import ShaderRenderer from '../lib/shaders/ShaderRenderer';
-import { phaseToRGB, rgbToString } from '../lib/colors/phaseToRGB';
+import { phaseToRGB, rgbToString } from '@shared/shaders/phaseToRGB';
 import { useShaderAnimation } from '../hooks/useShaderAnimation';
 import { HexagonTileState, ShaderViewState } from '../lib/hexagonal/shaderStates';
-import { SHADER_NAMES } from '../lib/shaders/types';
+import { SHADER_NAMES } from '@shared/shaders/types';
 
 export interface HexagonCellProps {
   state: 'active' | 'blank' | 'empty' | 'void';
@@ -40,6 +40,7 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
   isExpanded = false,
   inModal = false,
   onExpand,
+  onCollapse,
   onModalRequest,
   onModalClose,
   purchaseModalOpen,
@@ -79,6 +80,8 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
     : state === 'void'
       ? { r: 140, g: 140, b: 140 }
       : phaseToRGB(colors[0] || 0);
+  // Unified neutral border color for all cells by default
+  const neutralBorder = 'rgb(160,160,160)';
   
   // Component event handlers
   const handleHexClick = (e: React.MouseEvent | React.KeyboardEvent) => {
@@ -134,13 +137,9 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
           state === 'blank' && 'blank-purchasable'
         )}
         onMouseEnter={() => {
-          // For blank tiles: hover expands the shader
-          if (state === 'blank' && animationState.viewState === ShaderViewState.Hidden) {
+          // For active and blank tiles: hover should expand the shader
+          if ((state === 'blank' || state === 'active') && animationState.viewState === ShaderViewState.Hidden) {
             onExpand?.();
-          }
-          // For active tiles: hovering should collapse any other expanded hex (e.g., a hovered blank elsewhere)
-          if (state === 'active' && !isExpanded) {
-            onCollapse?.();
           }
         }}
         onMouseDown={() => {
@@ -148,7 +147,8 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
           if (state === 'blank') setHidePlus(true);
         }}
         onMouseLeave={() => {
-          if (state === 'blank' && !purchaseModalOpen && animationState.viewState !== ShaderViewState.Hidden) {
+          // Collapse on leave for both blank and active, unless purchase modal is open
+          if ((state === 'blank' || state === 'active') && !purchaseModalOpen && animationState.viewState !== ShaderViewState.Hidden) {
             onCollapse?.();
           }
           if (state === 'blank') setHidePlus(false);
@@ -190,7 +190,7 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
           zIndex: 0
         }} />
         
-        {/* Hexagon border */}
+        {/* Hexagon border - neutral by default when shader is hidden */}
         {(state !== 'empty') && !animationState.shader.visible && (
           <svg 
             style={{
@@ -207,14 +207,14 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
             <polygon
               points="25,0 75,0 100,50 75,100 25,100 0,50"
               fill="none"
-              stroke={rgbToString(primaryColor)}
+              stroke={neutralBorder}
               strokeWidth="2"
               vectorEffect="non-scaling-stroke"
             />
           </svg>
         )}
         
-        {/* Black border overlay when shader is active */}
+        {/* Colored border overlay when shader is active */}
         {animationState.shader.visible && state !== 'blank' && (
           <svg 
             style={{
@@ -232,7 +232,7 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
             <polygon
               points="25,0 75,0 100,50 75,100 25,100 0,50"
               fill="none"
-              stroke="black"
+              stroke={rgbToString(primaryColor)}
               strokeWidth="14"
               strokeLinejoin="miter"
               vectorEffect="non-scaling-stroke"
@@ -240,7 +240,8 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
             <polygon
               points="25,0 75,0 100,50 75,100 25,100 0,50"
               fill="none"
-              stroke="rgba(0, 0, 0, 0.8)"
+              stroke={rgbToString(primaryColor)}
+              strokeOpacity={0.85}
               strokeWidth="6"
               strokeLinejoin="miter"
               vectorEffect="non-scaling-stroke"
@@ -375,6 +376,35 @@ const HexagonCellRefactored: React.FC<HexagonCellProps> = ({
             className="absolute inset-0"
           />
         </div>
+      )}
+      
+      {/* Active edge overlay above shader: colored line + glow */}
+      {animationState.shader.visible && state !== 'blank' && (
+        <svg
+          style={{
+            position: 'absolute',
+            width: '100%',
+            height: '100%',
+            top: 0,
+            left: 0,
+            pointerEvents: 'none',
+            zIndex: 10002,
+            // Clip overlay to hex so glow doesn't extend to full square
+            clipPath: 'polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%)',
+          }}
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <polygon
+            points="25,0 75,0 100,50 75,100 25,100 0,50"
+            fill="none"
+            stroke={rgbToString(primaryColor)}
+            strokeWidth="3"  // 50% thinner line
+            strokeLinejoin="miter"
+            vectorEffect="non-scaling-stroke"
+            style={{ filter: `drop-shadow(0 0 4px ${rgbToString(primaryColor, 0.7)})` }} // 50% smaller glow radius
+          />
+        </svg>
       )}
     </div>
   );

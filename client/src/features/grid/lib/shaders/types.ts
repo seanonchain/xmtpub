@@ -1,15 +1,5 @@
-/**
- * Shader system type definitions
- */
-
-export interface ShaderDefinition {
-  name: string;
-  scale: number;
-  weight: number; // Percentage weight for random selection
-  fragmentShader: string;
-  // How many base colors this shader uses (1-3). 1 by default.
-  colorCount?: number;
-}
+import type { ShaderDefinition, ShaderName } from '@shared/shaders/types';
+import { SHADER_NAMES } from '@shared/shaders/types';
 
 export interface ShaderUniforms {
   t: WebGLUniformLocation | null; // Time
@@ -46,22 +36,5 @@ export interface ShaderRendererProps {
   className?: string;
 }
 
-// Shader names as const for type safety
-export const SHADER_NAMES = [
-  'Blank',
-  'Phosphor',
-  'Siri',
-  'Quantum',
-  'Nebula',
-  'Accretion',
-  'Cube',
-  'Orbital',
-  'Orb',
-  'Radiant',
-  'Gimbal',
-  'Cosmic',
-  'Auroral',
-  'Storm'
-] as const;
-
-export type ShaderName = typeof SHADER_NAMES[number];
+export { SHADER_NAMES };
+export type { ShaderDefinition, ShaderName };

@@ -27,15 +27,16 @@ export default defineConfig(({ mode }) => {
 		plugins.splice(1, 0, mkcert());
 	}
 
-	return {
+  return {
 		plugins,
 		resolve: {
 			alias: {
 				"@": path.resolve(__dirname, "./src"),
+				"@shared": path.resolve(__dirname, "../shared/src"),
 			},
 		},
 		server: {
-			https: enableHttps,
+			https: enableHttps ? {} : false,
 			proxy: {
 				"/api": {
 					target: "http://localhost:3000",

@@ -3,7 +3,7 @@
  * Random, bright, high-saturation colors chosen by phase.
  */
 
-import { phaseToRGB, rgbToString } from './phaseToRGB';
+import { phaseToRGB } from './phaseToRGB';
 
 export interface HexagonColors {
   phases: number[];

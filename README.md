@@ -272,3 +272,12 @@ import { ApiResponse } from 'shared/types';
 - [Hono Documentation](https://hono.dev/docs)
 - [Turbo Documentation](https://turbo.build/docs)
 - [TypeScript Documentation](https://www.typescriptlang.org/docs/)
+
+## Shader GIF Generation
+
+- **API route**: `GET /create/:count` (also available under `/api/shader/create/:count`). Currently `count` must be `1`.
+  - Optional query parameters: `shader` (index), `fps`, `duration` (seconds), and `size` (pixels).
+  - Response is an `image/gif` binary with headers `X-Shader-Index`, `X-Shader-Name`, `X-Shader-Colors`, and `X-Shader-Phases` describing the randomised output.
+- **CLI**: `bun run --filter=server generate:shader-gif [--shader <index>] [--fps <fps>] [--duration <seconds>] [--size <px>] [--out <path>]`
+  - Default output is written to `./output/shader-<index>-<timestamp>.gif`.
+- **Playwright runtime**: The renderer launches headless Chromium through Playwright. Install the browser bundle once with `npx playwright install chromium` (or set `PLAYWRIGHT_BROWSERS_PATH`) before using the API/CLI in new environments.

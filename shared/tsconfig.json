@@ -3,6 +3,7 @@
   "compilerOptions": {
     // Environment setup
     "lib": ["ESNext"],
+    "types": ["webgl2"],
     "target": "ESNext",
     "module": "ESNext",
 

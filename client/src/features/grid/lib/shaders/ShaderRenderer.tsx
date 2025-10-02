@@ -4,7 +4,7 @@
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { ShaderRendererProps, ShaderContext } from './types';
-import { shaderDefinitions } from './shaderDefinitions';
+import { shaderDefinitions } from '@shared/shaders/shaderDefinitions';
 import { setupShaderProgram, cleanupWebGL, resizeCanvas, VERTEX_SHADER_SOURCE, detectWebGLVersion } from './webglUtils';
 import { webGLManager } from './globalWebGLManager';
 import { cn } from '@/lib/utils';

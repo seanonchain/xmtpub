@@ -16,6 +16,7 @@
     "x402-mcp": "*"
   },
   "devDependencies": {
-    "typescript": "*"
+    "typescript": "*",
+    "@types/webgl2": "^0.0.11"
   }
 }

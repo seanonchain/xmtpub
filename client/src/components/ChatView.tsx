@@ -1,21 +1,12 @@
-import { useMemo } from "react";
-import { Loader2, Sparkles } from "lucide-react";
-import { useChat } from "@ai-sdk/react";
+import { useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 import type { Room } from "@/lib/types";
 import { useRoomMessages } from "@/lib/useRealtime";
 import { DisplayName } from "./DisplayName";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import {
   Conversation,
   ConversationContent,
@@ -36,96 +27,16 @@ type ChatViewProps = {
   room: Room | null;
 };
 
-type SuggestionRequestPayload = {
-  messages?: Array<{ role?: string; content?: unknown }>;
-};
 
 export default function ChatView({ room }: ChatViewProps) {
   const roomId = room?.id;
   const { messages, loading } = useRoomMessages(roomId);
 
-  const fetcher = useMemo(() => {
-    const handler = (async (_input: RequestInfo, init?: RequestInit) => {
-      const encoder = new TextEncoder();
+  // Suggestions are disabled; fetcher stub removed
 
-      let payload: SuggestionRequestPayload | undefined;
-      if (typeof init?.body === "string") {
-        try {
-          const parsed = JSON.parse(init.body);
-          if (parsed && typeof parsed === "object") {
-            payload = parsed as SuggestionRequestPayload;
-          }
-        } catch (error) {
-          console.warn("ChatView fetcher failed to parse payload", error);
-        }
-      }
-
-      const userMessages = Array.isArray(payload?.messages) ? payload.messages : undefined;
-
-      let latestUserMessage: string | undefined;
-      if (userMessages) {
-        for (let i = userMessages.length - 1; i >= 0; i -= 1) {
-          const entry = userMessages[i];
-          if (entry?.role === "user" && typeof entry.content === "string") {
-            latestUserMessage = entry.content;
-            break;
-          }
-        }
-      }
-
-      const trimmed = latestUserMessage?.trim();
-      const sanitized = trimmed ? trimmed.replace(/\s+/g, " ") : undefined;
-      const summary = sanitized ? sanitized.slice(0, 180) : "";
-      const acknowledgment = sanitized
-        ? `Suggestion queued for agent.base.eth. We'll relay: "${summary}${
-            sanitized.length > 180 ? "…" : ""
-          }"`
-        : "Suggestion queued for agent.base.eth.";
-      const finish = JSON.stringify({ finishReason: "stop", usage: { promptTokens: 0, completionTokens: 0 } });
-
-      const stream = new globalThis.ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(encoder.encode(`0:${acknowledgment}\n`));
-          controller.enqueue(encoder.encode(`d:${finish}\n`));
-          controller.close();
-        },
-      });
-
-      return new globalThis.Response(stream, {
-        status: 200,
-        headers: {
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
-        },
-      });
-    }) as typeof fetch;
-
-    if (typeof fetch.preconnect === "function") {
-      handler.preconnect = fetch.preconnect.bind(fetch);
-    } else {
-      handler.preconnect = async () => {};
-    }
-
-    return handler;
-  }, []);
-
-  const {
-    messages: suggestions,
-    input,
-    handleInputChange,
-    handleSubmit,
-    isLoading: submitting,
-    error,
-    setInput,
-    stop,
-  } = useChat({
-    api: "/api/agent-suggestions",
-    id: roomId ? `room-${roomId}` : undefined,
-    body: { roomId, roomName: room?.name ?? null },
-    fetch: fetcher,
-  });
-
-  const safeInput = typeof input === "string" ? input : "";
+  // Simplified composer state (local), since installed @ai-sdk/react useChat API differs
+  const [composer, setComposer] = useState("");
+  const submitting = false;
 
   const title = useMemo(() => {
     if (!room) return "Select a room";
@@ -134,8 +45,8 @@ export default function ChatView({ room }: ChatViewProps) {
 
   const description = room?.description?.trim();
   const hasMessages = messages.length > 0;
-  const hasSuggestions = suggestions.length > 0;
-  const errorMessage = error ? (error instanceof Error ? error.message : String(error)) : null;
+  // Suggestions temporarily disabled
+  const errorMessage = null as string | null;
   const submitStatus: "idle" | "submitted" | "streaming" | "error" = errorMessage
     ? "error"
     : submitting
@@ -144,13 +55,13 @@ export default function ChatView({ room }: ChatViewProps) {
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!roomId || !safeInput.trim()) return;
-    handleSubmit(event);
+    if (!roomId || !composer.trim()) return;
+    // Stub: just clear composer for now (server route TBD)
+    setComposer("");
   };
 
   const resetComposer = () => {
-    stop();
-    setInput("");
+    setComposer("");
   };
 
   if (!roomId) {
@@ -207,36 +118,7 @@ export default function ChatView({ room }: ChatViewProps) {
         <ConversationScrollButton />
       </Conversation>
 
-      {hasSuggestions ? (
-        <>
-          <Separator />
-          <CardContent className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.3em] text-muted-foreground">
-              <Sparkles className="h-3.5 w-3.5" />
-              Suggestions sent to agent.base.eth
-            </div>
-            <div className="space-y-3">
-              {suggestions.map((message) => (
-                <div
-                  key={message.id}
-                  className={cn("flex", message.role === "user" ? "justify-end" : "justify-start")}
-                >
-                  <div
-                    className={cn(
-                      "max-w-[70%] rounded-lg border px-3 py-2 text-sm shadow-sm",
-                      message.role === "user"
-                        ? "border-primary/20 bg-primary text-primary-foreground"
-                        : "border-border bg-muted text-foreground",
-                    )}
-                  >
-                    <Response>{message.content}</Response>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </>
-      ) : null}
+      {/* Suggestions panel disabled for now to align with installed @ai-sdk/react */}
 
       <Separator />
       <CardFooter className="flex w-full flex-col gap-3">
@@ -245,8 +127,8 @@ export default function ChatView({ room }: ChatViewProps) {
         </Label>
         <PromptInput onSubmit={onSubmit} className="w-full">
           <PromptInputTextarea
-            value={safeInput}
-            onChange={handleInputChange}
+            value={composer}
+            onChange={(e) => setComposer(e.currentTarget.value)}
             placeholder="Draft a reply or question for this room…"
             disabled={!roomId || submitting}
           />
@@ -260,15 +142,15 @@ export default function ChatView({ room }: ChatViewProps) {
             </PromptInputTools>
             <div className="flex items-center gap-1 pr-1">
               {submitting ? (
-                <PromptInputButton onClick={() => stop()} type="button" variant="ghost">
+                <PromptInputButton onClick={() => {}} type="button" variant="ghost">
                   Stop
                 </PromptInputButton>
-              ) : safeInput ? (
+              ) : composer ? (
                 <PromptInputButton onClick={resetComposer} type="button" variant="ghost">
                   Clear
                 </PromptInputButton>
               ) : null}
-              <PromptInputSubmit disabled={!safeInput.trim() || submitting} status={submitStatus} />
+              <PromptInputSubmit disabled={!composer.trim() || submitting} status={submitStatus} />
             </div>
           </PromptInputToolbar>
         </PromptInput>

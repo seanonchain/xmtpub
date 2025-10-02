@@ -9,17 +9,17 @@ type HexagonState = 'active' | 'blank' | 'empty' | 'void';
 import { hexToPixel, hexToKey, getCenterHexagonPositions } from '../lib/hexagonal/coordinates';
 import type { HexCoordinate, HexagonLayout } from '../lib/hexagonal/coordinates';
 import { findBlankHexagons } from '../lib/hexagonal/neighbors';
-import { generateMultipleHexagonColors, getGrayscalePhases } from '../lib/colors/colorGenerator';
-import type { HexagonColors } from '../lib/colors/colorGenerator';
-import { getWeightedRandomShader, shaderDefinitions } from '../lib/shaders/shaderDefinitions';
-import { SHADER_NAMES } from '../lib/shaders/types';
-import { phaseToRGB, rgbToString } from '../lib/colors/phaseToRGB';
+import { generateMultipleHexagonColors, getGrayscalePhases } from '@shared/shaders/colorGenerator';
+import type { HexagonColors } from '@shared/shaders/colorGenerator';
+import { getWeightedRandomShader, shaderDefinitions } from '@shared/shaders/shaderDefinitions';
+import { SHADER_NAMES } from '@shared/shaders/types';
+import { phaseToRGB, rgbToString } from '@shared/shaders/phaseToRGB';
 import ShaderRenderer from '../lib/shaders/ShaderRenderer';
 // import HexagonTestModal from './HexagonTestModal';
 
 // Fixed shader mapping for initial hexes (optional)
 // If not needed, keep empty and weighted random will be used.
-const fixedShaderIndices: number[] = [];
+// const fixedShaderIndices: number[] = [];
 
 // Physics constants (matching HTML implementation)
 const MIN_VELOCITY = 0.2;

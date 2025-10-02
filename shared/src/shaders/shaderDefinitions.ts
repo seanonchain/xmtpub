@@ -440,6 +440,7 @@ void main() {
     o = vec4(gray, alpha);
 }`;
 
+
 // Reordered so that Blank is index 0; all others keep order starting at 1
 export const shaderDefinitions: ShaderDefinition[] = [
   { name: 'Blank', scale: 0.7, weight: 0, fragmentShader: blankShader, colorCount: 0 },           // Index 0 - not randomly selected
@@ -487,8 +488,7 @@ void main() {
     float alpha = clamp(dot(o.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
     o = vec4(o.rgb, alpha);
 }`;
-  })(), colorCount: 2 }
-  ,
+  })(), colorCount: 2 },
   { name: 'Storm', scale: 1.0, weight: 5, fragmentShader: stormShader, colorCount: 1 }
 ];
 
@@ -501,12 +501,15 @@ console.log('Shader definitions loaded:', shaderDefinitions.map((s, i) => `${i}:
 export function getWeightedRandomShader(): number {
   const weightedArray: number[] = [];
   shaderDefinitions.forEach((shader, index) => {
-    // Skip blank shader (weight 0)
     if (shader.weight > 0) {
       for (let i = 0; i < shader.weight; i++) {
         weightedArray.push(index);
       }
     }
   });
-  return weightedArray[Math.floor(Math.random() * weightedArray.length)];
+  if (weightedArray.length === 0) {
+    throw new Error("No weighted shaders available");
+  }
+  const chosenIndex = Math.floor(Math.random() * weightedArray.length);
+  return weightedArray[chosenIndex]!;
 }

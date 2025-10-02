@@ -35,55 +35,58 @@ function Index() {
   );
 
   return (
-    <div className="relative flex h-screen flex-col bg-background/70">
+    <div className="relative flex h-screen bg-background/70">
       <UnicornBackground />
-      <div className="relative z-10 px-4 pt-4 md:px-8 md:pt-6">
-        <Header isMobileMenuOpen={isMobileMenuOpen} onToggleMobileMenu={handleToggleMobileMenu} />
-        <div className="mt-4">
-          <Link
-            to="/grid"
-            className="inline-block rounded-md bg-primary px-3 py-1 text-sm font-medium text-primary-foreground hover:opacity-90"
-          >
-            Open Grid
-          </Link>
-        </div>
-      </div>
-      {isMobileMenuOpen ? (
-        <div id="mobile-nav" className="relative z-10 md:hidden">
-          <ScrollArea className="max-h-[60vh] border-b bg-background/80 px-4 py-4 shadow-lg backdrop-blur">
-            <div className="space-y-6">
-              <RecentRooms onOpen={handleOpenRoom} />
-              <SearchRooms onOpen={handleOpenRoom} />
-              <InfiniteRoomList onOpen={handleOpenRoom} />
-            </div>
-          </ScrollArea>
-        </div>
-      ) : null}
-      <div className="relative z-10 flex flex-1 overflow-hidden px-4 pb-6 md:px-8">
-        <aside className="hidden w-80 flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:flex">
-          <ScrollArea className="flex-1">
-            <div className="space-y-6 p-4">
-              <RecentRooms onOpen={handleOpenRoom} />
-              <SearchRooms onOpen={handleOpenRoom} />
-              <InfiniteRoomList onOpen={handleOpenRoom} />
-            </div>
-          </ScrollArea>
-        </aside>
-        <main className="hidden flex-1 overflow-hidden rounded-xl border border-white/10 bg-background/75 p-4 shadow-lg backdrop-blur md:block">
-          <ChatView room={openRoom} />
-        </main>
-        <section className="hidden w-[24rem] flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur lg:flex">
-          <Trollbox />
-        </section>
-        <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:hidden" onClick={handleCloseMobileMenu}>
-          <div className="flex-1 overflow-y-auto p-4">
-            <Trollbox />
+      {/* Main content area (sidebar is provided by root) */}
+      <div className="relative z-10 flex flex-1 flex-col overflow-hidden">
+        <div className="px-4 pt-4 md:px-8 md:pt-6">
+          <Header isMobileMenuOpen={isMobileMenuOpen} onToggleMobileMenu={handleToggleMobileMenu} />
+          <div className="mt-4">
+            <Link
+              to="/grid"
+              className="inline-block rounded-md bg-primary px-3 py-1 text-sm font-medium text-primary-foreground hover:opacity-90"
+            >
+              Open Grid
+            </Link>
           </div>
-          {openRoom ? (
-            <div className="flex-1 overflow-y-auto border-t border-white/10 px-4 pb-4 pt-4">
-              <ChatView room={openRoom} />
+        </div>
+        {isMobileMenuOpen ? (
+          <div id="mobile-nav" className="relative z-10 md:hidden">
+            <ScrollArea className="max-h-[60vh] border-b bg-background/80 px-4 py-4 shadow-lg backdrop-blur">
+              <div className="space-y-6">
+                <RecentRooms onOpen={handleOpenRoom} />
+                <SearchRooms onOpen={handleOpenRoom} />
+                <InfiniteRoomList onOpen={handleOpenRoom} />
+              </div>
+            </ScrollArea>
+          </div>
+        ) : null}
+        <div className="relative z-10 flex flex-1 overflow-hidden px-4 pb-6 md:px-8">
+          <aside className="hidden w-80 flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:flex">
+            <ScrollArea className="flex-1">
+              <div className="space-y-6 p-4">
+                <RecentRooms onOpen={handleOpenRoom} />
+                <SearchRooms onOpen={handleOpenRoom} />
+                <InfiniteRoomList onOpen={handleOpenRoom} />
+              </div>
+            </ScrollArea>
+          </aside>
+          <main className="hidden flex-1 overflow-hidden rounded-xl border border-white/10 bg-background/75 p-4 shadow-lg backdrop-blur md:block">
+            <ChatView room={openRoom} />
+          </main>
+          <section className="hidden w-[24rem] flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur lg:flex">
+            <Trollbox />
+          </section>
+          <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:hidden" onClick={handleCloseMobileMenu}>
+            <div className="flex-1 overflow-y-auto p-4">
+              <Trollbox />
             </div>
-          ) : null}
+            {openRoom ? (
+              <div className="flex-1 overflow-y-auto border-t border-white/10 px-4 pb-4 pt-4">
+                <ChatView room={openRoom} />
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

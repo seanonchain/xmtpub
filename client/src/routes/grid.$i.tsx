@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import '@/features/grid/styles/hexagon-grid.css';
 import HexagonalCardLayout from '@/features/grid/components/HexagonalCardLayout';
-import { shaderDefinitions } from '@/features/grid/lib/shaders/shaderDefinitions';
+import { shaderDefinitions } from '@shared/shaders/shaderDefinitions';
 
 export const Route = createFileRoute('/grid/$i')({
   component: GridByShader,
