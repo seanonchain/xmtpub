@@ -1,4 +1,4 @@
--- xmtpub Supabase schema
+-- scion-platform Supabase schema
 -- Enable uuid gen if not present
 create extension if not exists pgcrypto;
 
@@ -100,4 +100,3 @@ end $$;
 -- Note: Enable Realtime (postgres_changes) on rooms, messages, trollbox_messages in the Supabase dashboard.
 -- Optional: schedule a cron job to refresh materialized view:
 --   select cron.schedule('refresh_room_search', '*/5 * * * *', $$ refresh materialized view concurrently room_search_index; $$);
-

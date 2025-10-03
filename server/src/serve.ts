@@ -2,7 +2,7 @@ import app, { runtimeEnv } from "./index";
 
 declare global {
   // eslint-disable-next-line no-var
-  var __xmtpubServer: ReturnType<typeof Bun.serve> | undefined;
+  var __scionPlatformServer: ReturnType<typeof Bun.serve> | undefined;
 }
 
 const env = runtimeEnv;
@@ -10,7 +10,7 @@ const basePort = Number.isFinite(env.PORT) ? env.PORT : 3000;
 const portCandidates = [basePort, basePort + 1, basePort + 2, 0];
 
 const startServer = () => {
-  const existingServer = globalThis.__xmtpubServer;
+  const existingServer = globalThis.__scionPlatformServer;
   if (existingServer) {
     try {
       existingServer.stop();
@@ -18,7 +18,7 @@ const startServer = () => {
       const message = error instanceof Error ? error.message : String(error);
       console.warn(`Failed to stop previous server: ${message}`);
     }
-    globalThis.__xmtpubServer = undefined;
+    globalThis.__scionPlatformServer = undefined;
   }
 
   let runningServer: ReturnType<typeof Bun.serve> | null = null;
@@ -33,7 +33,7 @@ const startServer = () => {
         continue;
       }
       runningServer = server;
-      console.log(`xmtpub server listening on http://localhost:${actualPort}`);
+      console.log(`Scion server listening on http://localhost:${actualPort}`);
       break;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -42,7 +42,7 @@ const startServer = () => {
   }
 
   if (runningServer) {
-    globalThis.__xmtpubServer = runningServer;
+    globalThis.__scionPlatformServer = runningServer;
   } else {
     console.error("Unable to bind server on any candidate port. Exiting.");
     process.exit(1);

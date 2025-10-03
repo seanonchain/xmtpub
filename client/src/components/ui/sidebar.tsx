@@ -5,12 +5,13 @@ import React, { useState, createContext, useContext } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconMenu2, IconX } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import type { LinkProps } from "@tanstack/react-router";
 
-interface Links {
+type SidebarLinkConfig = {
   label: string;
-  to: string;
+  to: LinkProps["to"];
   icon: React.JSX.Element | React.ReactNode;
-}
+};
 
 interface SidebarContextProps {
   open: boolean;
@@ -156,23 +157,21 @@ export const MobileSidebar = ({
   );
 };
 
-export const SidebarLink = ({
-  link,
-  className,
-  ...props
-}: {
-  link: Links;
+type SidebarLinkProps = {
+  link: SidebarLinkConfig;
   className?: string;
-}) => {
+} & Omit<LinkProps, "to" | "className" | "children">;
+
+export const SidebarLink = ({ link, className, ...props }: SidebarLinkProps) => {
   const { open, animate } = useSidebar();
   return (
     <Link
-      to={link.to as any}
+      to={link.to}
       className={cn(
         "flex items-center justify-start gap-2 group/sidebar py-2",
         className
       )}
-      {...(props as any)}
+      {...props}
     >
       {link.icon}
 
@@ -188,4 +187,3 @@ export const SidebarLink = ({
     </Link>
   );
 };
-

@@ -49,7 +49,7 @@ export async function ensureXmtpIdentity({
     env: resolvedEnv,
     disableAutoRegister: true,
     dbPath: null,
-    appVersion: "xmtpub-client",
+    appVersion: "scion-platform-client",
   });
 
   if (!client.isRegistered) {

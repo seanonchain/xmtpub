@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-export const SESSION_COOKIE = "xmtpub_session";
+export const SESSION_COOKIE = "scion_platform_session";
 
 export type SessionData = {
   address: string;
@@ -28,4 +28,3 @@ export function deleteSession(token: string | null | undefined) {
   if (!token) return;
   sessions.delete(token);
 }
-

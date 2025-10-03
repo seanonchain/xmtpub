@@ -5,7 +5,7 @@ import { baseAccount, injected } from 'wagmi/connectors'
 export const wagmiConfig = createConfig({
   chains: [base],
   connectors: [
-    baseAccount({ appName: 'xmtpub' }),
+    baseAccount({ appName: 'Scion' }),
     injected(),
   ],
   storage: createStorage({ storage: localStorage }),

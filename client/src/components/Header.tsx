@@ -14,11 +14,11 @@ export default function Header({ isMobileMenuOpen, onToggleMobileMenu }: HeaderP
         <div className="flex items-center gap-2">
           <img
             src="/logo.png"
-            alt="xmtpub logo"
+            alt="Scion logo"
             className="h-8 w-8 object-contain"
           />
           <div className="text-lg font-semibold uppercase tracking-[0.4em] text-muted-foreground">
-            xmtpub
+            Scion
           </div>
         </div>
         <button

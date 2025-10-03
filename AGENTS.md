@@ -23,7 +23,7 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
 # Repository Guide
 
 ## Platform Overview
-- xmtpub lists XMTP groups and their public metadata so people can discover conversations surfaced by the agent.
+- Scion lists XMTP groups and their public metadata so people can discover conversations surfaced by the agent.
 - Supabase stores rooms, membership rosters, per-room message history, and an open “trollbox” chat that anyone can write to after proving wallet ownership.
 - Realtime updates propagate through Supabase channels so the React client reflects new rooms/messages without page reloads.
 - An XMTP agent (Bun runtime) listens to incoming conversations, optionally manipulates groups via AI-driven tool calls, and records activity in Supabase for the UI.
@@ -50,7 +50,7 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
   - `server/src/index.ts` bootstraps Hono with CORS, a hello route, and mounts `trollboxRoute` when Supabase creds exist, exporting the configured app + runtime env.
   - `env.ts`/`env.test.ts` enforce required Supabase env vars; defaults let basic routes run without Supabase during dev.
   - `serverSupabase` creates a service-role Supabase client for server-only writes.
-  - `server/src/serve.ts` is the Bun entry that `bun run dev` watches; it reuses a cached `Bun.serve` handle (`globalThis.__xmtpubServer`) so hot reloads don’t trip `EADDRINUSE`.
+  - `server/src/serve.ts` is the Bun entry that `bun run dev` watches; it reuses a cached `Bun.serve` handle (`globalThis.__scionPlatformServer`) so hot reloads don’t trip `EADDRINUSE`.
   - `trollboxRoute` now trusts the Base Account session cookie set during `/api/auth/verify`; per-message EOA signatures are no longer required.
 
 - **agent/** (XMTP automation)

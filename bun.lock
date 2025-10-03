@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "xmtpub",
+      "name": "scion-platform",
       "dependencies": {
         "@base-org/account-ui": "^1.0.1",
         "@radix-ui/themes": "^3.2.1",
