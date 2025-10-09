@@ -1,12 +1,11 @@
 import { http, createConfig, createStorage } from 'wagmi'
 import { base } from 'wagmi/chains'
-import { baseAccount, injected } from 'wagmi/connectors'
+import { baseAccount } from 'wagmi/connectors'
 
 export const wagmiConfig = createConfig({
   chains: [base],
   connectors: [
     baseAccount({ appName: 'Scion' }),
-    injected(),
   ],
   storage: createStorage({ storage: localStorage }),
   transports: {

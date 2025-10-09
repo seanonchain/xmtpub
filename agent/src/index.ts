@@ -10,8 +10,9 @@ import { openai } from "@ai-sdk/openai";
 import { Experimental_Agent as Agent, stepCountIs } from "ai";
 import { createSigner, getEncryptionKeyFromHex } from "@helpers/client";
 import { loadEnv } from "./env";
-import { serverSupabase } from "./supabase";
+import { createServiceSupabaseClient } from "shared";
 import { tools as buildTools, setToolActionCollector, type ToolAction } from "./tools";
+import { createFeedPublisher, type FeedPublisher } from "./feed";
 type ToolSet = ReturnType<typeof buildTools>["admin"];
 type Toolsets = ReturnType<typeof buildTools>;
 import { createPaymentContext, type PaymentReceipt } from "./payments";
@@ -26,7 +27,7 @@ import {
   type MemberIdentity,
 } from "./xmtp";
 
-type SupabaseClient = ReturnType<typeof serverSupabase>;
+type SupabaseClient = ReturnType<typeof createServiceSupabaseClient>;
 
 type ReactionEmoji = "👀" | "✅" | "❓";
 
@@ -93,6 +94,7 @@ type AgentRuntimeContext = {
   toolsets: Toolsets;
   prompts: AgentPrompts;
   promptCache: Map<string, PromptCacheEntry>;
+  feed: FeedPublisher;
 };
 
 type ConversationStream = Awaited<ReturnType<Client["conversations"]["streamAllMessages"]>>;
@@ -161,6 +163,7 @@ async function processPendingActions(
     supabase: SupabaseClient;
     selfInboxId: string;
     selfIdentity: MemberIdentity | undefined;
+    feed: FeedPublisher;
   },
 ) {
   for (const action of actions) {
@@ -223,6 +226,21 @@ async function processPendingActions(
       if (insert.error) {
         console.error("supabase messages upsert error (pending action)", insert.error.message);
       }
+
+      await context.feed.publish({
+        sessionId: action.conversationId,
+        actorType: "agent",
+        actorId: context.selfInboxId,
+        eventType: "message.sent",
+        summary: action.text.slice(0, 160),
+        payload: {
+          conversationId: action.conversationId,
+          messageId,
+          via: "tool_action",
+        },
+        transcript: action.text,
+        timestamp: sentAt,
+      });
     } catch (error) {
       console.error("Failed to execute pending tool action", {
         conversationId: action.conversationId,
@@ -289,7 +307,7 @@ async function processMessageStream(context: AgentRuntimeContext) {
 }
 
 async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeContext) {
-  const { client, supabase, selfInboxId, toolsets, prompts, promptCache } = context;
+  const { client, supabase, selfInboxId, toolsets, prompts, promptCache, feed } = context;
 
   let reactionConversation: Conversation | null = null;
   let reactionApplied = false;
@@ -396,6 +414,21 @@ async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeCo
     if (messageInsert.error) {
       console.error("supabase messages upsert error:", messageInsert.error.message);
     }
+
+    await context.feed.publish({
+      sessionId: conv.id,
+      actorType: "human",
+      actorId: senderInboxId,
+      eventType: "message.received",
+      summary: content.slice(0, 160),
+      payload: {
+        conversationId: conv.id,
+        messageId: msg.id,
+        roomId,
+      },
+      transcript: content,
+      timestamp: sentAt,
+    });
 
     // Simple routing: only act on DMs or mentions of the agent handle
     const mentionCandidates = [
@@ -523,7 +556,21 @@ async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeCo
     );
 
     const pendingActions: ToolAction[] = [];
-    setToolActionCollector((action) => pendingActions.push(action));
+    setToolActionCollector((action) => {
+      pendingActions.push(action);
+      void feed.publish({
+        sessionId: action.conversationId,
+        actorType: "agent",
+        actorId: selfInboxId,
+        eventType: "tool.invoked",
+        summary: action.text.slice(0, 160),
+        payload: {
+          conversationId: action.conversationId,
+          textPreview: action.text.slice(0, 200),
+          type: action.type,
+        },
+      });
+    });
 
     let text = "";
     try {
@@ -577,6 +624,7 @@ async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeCo
         supabase,
         selfInboxId,
         selfIdentity,
+        feed: context.feed,
       });
       return;
     }
@@ -625,6 +673,21 @@ async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeCo
           );
         }
 
+        await context.feed.publish({
+          sessionId: conv.id,
+          actorType: "agent",
+          actorId: selfInboxId,
+          eventType: "message.sent",
+          summary: outgoingText.slice(0, 160),
+          payload: {
+            conversationId: conv.id,
+            messageId: responseMessageId,
+            via: "agent_response",
+          },
+          transcript: outgoingText,
+          timestamp: responseSentAt,
+        });
+
         console.log("agent sent response", {
           conversationId: conv.id,
           length: outgoingText.length,
@@ -670,6 +733,7 @@ async function handleIncomingMessage(msg: StreamMessage, context: AgentRuntimeCo
       supabase,
       selfInboxId,
       selfIdentity,
+      feed: context.feed,
     });
   } catch (error: unknown) {
     if (reactionApplied && reactionConversation) {
@@ -712,7 +776,7 @@ async function main() {
   const env = loadEnv();
 
   // Supabase (service role) for persistence
-  const supabase = serverSupabase(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+  const supabase = createServiceSupabaseClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
 
   // XMTP client
   const signer = createSigner(env.WALLET_KEY as `0x${string}`) as unknown as Signer;
@@ -752,6 +816,7 @@ async function main() {
   const toolsets = buildTools(client, supabase);
   const selfInboxId = normalizeInboxId(client.inboxId);
   const prompts = await loadAgentPrompts(supabase);
+  const feed = createFeedPublisher({ supabase, agentId: selfInboxId, sourceApp: "xmtp-agent" });
 
   await processMessageStream({
     client,
@@ -760,6 +825,7 @@ async function main() {
     toolsets,
     prompts,
     promptCache: new Map(),
+    feed,
   });
 }
 

@@ -124,7 +124,7 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
       const center = centerPositions[0]!;
       const centerKey = hexToKey(center);
       const shaderIndex = forceShaderIndex ?? 12; // default to Auroral when not forced (adjusted after removal)
-      const colorCount = (shaderDefinitions[shaderIndex] as any)?.colorCount ?? 1;
+      const colorCount = shaderDefinitions[shaderIndex]?.colorCount ?? 1;
       const centerColors = generateMultipleHexagonColors(1, colorCount);
       newHexagonData.set(centerKey, {
         state: 'active',
@@ -150,7 +150,7 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
             shaderIndex = getWeightedRandomShader();
           }
         }
-        const colorCount = (shaderDefinitions[shaderIndex] as any)?.colorCount ?? 1;
+        const colorCount = shaderDefinitions[shaderIndex]?.colorCount ?? 1;
         const [hexColors] = generateMultipleHexagonColors(1, colorCount);
         newHexagonData.set(key, {
           state: 'active',
@@ -166,7 +166,7 @@ export const HexagonalAgentGrid: React.FC<HexagonalAgentGridProps> = ({
     // Calculate blank hexagons (purchasable)
     const blanks = findBlankHexagons(newActiveHexagons);
     setBlankHexagons(blanks);
-  }, [initialPattern]);
+  }, [initialPattern, forceShaderIndex]);
 
   // Calculate visible hexagons - EXACTLY matching HTML implementation
   const calculateVisibleHexagons = useCallback(() => {

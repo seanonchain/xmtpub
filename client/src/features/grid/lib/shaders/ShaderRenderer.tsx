@@ -119,7 +119,7 @@ export const ShaderRenderer: React.FC<ShaderRendererProps> = ({
     if (uniforms.colorPhases) {
       gl.uniform3f(uniforms.colorPhases, tri1[0], tri1[1], tri1[2]);
     }
-    if (uniforms.colorPhases2 && (def as any)?.colorCount >= 2 && colors.length >= 2) {
+    if (uniforms.colorPhases2 && (def?.colorCount ?? 0) >= 2 && colors.length >= 2) {
       const base2 = colors[1] ?? 0;
       const tri2: [number, number, number] = [base2, base2 + 2.094, base2 + 4.188];
       gl.uniform3f(uniforms.colorPhases2, tri2[0], tri2[1], tri2[2]);

@@ -22,6 +22,19 @@ Authoritative task list for this repo. Keep this file current. New work must be 
 ## Backlog (Prioritized)
 
 ### P0 – Launch Blockers
+- [ ] Harden session storage
+  - Owner: @assistant
+  - Package(s): server
+  - Description: Replace the in-memory session map with an expiring, shared store so auth survives restarts and stale entries are evicted.
+  - Acceptance Criteria: Sessions persist across process restarts (or gracefully expire) and stale tokens are cleaned up automatically.
+  - Test Plan: Log in, restart the server process, and confirm the session is either restored or requires a fresh login within the documented TTL; verify expired tokens are rejected.
+
+- [ ] Prune auth nonces
+  - Owner: @assistant
+  - Package(s): server
+  - Description: Add TTL enforcement or bounded storage for `/api/auth/nonce` values to prevent unbounded memory growth from repeated requests.
+  - Acceptance Criteria: Nonces older than the TTL are discarded automatically and the total in-memory set is bounded.
+  - Test Plan: Generate nonces past the TTL and ensure they are removed; attempt reuse to confirm rejection.
 - [x] Agent: add x402 wallet + payment plumbing
   - Owner: @agent.base.eth
   - Package(s): agent
@@ -96,6 +109,33 @@ Authoritative task list for this repo. Keep this file current. New work must be 
   - Test Plan: Send unrelated chatter; confirm agent ignores; send targeted command; tool executes once.
 
 ### P1 – Next Up
+- [ ] Remove shader definition debug log
+  - Owner: @assistant
+  - Package(s): shared
+  - Description: Drop or guard the `console.log` emitted when importing shader definitions to reduce noisy logs across environments.
+  - Acceptance Criteria: Importing `@shared/shaders/shaderDefinitions` produces no console output by default.
+  - Test Plan: Run client/server startup and ensure logs stay clean without the previous message.
+
+- [ ] Deduplicate realtime messages
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Guard `useRoomMessages`/`useTrollboxRealtime` against duplicate Supabase events by tracking IDs before appending.
+  - Acceptance Criteria: Repeated realtime payloads do not create duplicate entries in UI state.
+  - Test Plan: Simulate receiving the same message insert twice; verify only one copy renders.
+
+- [ ] Optimize hexagon grid initialization
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Avoid rebuilding the entire hexagon map/set on every `forceShaderIndex` change by memoising derived data and batching state updates.
+  - Acceptance Criteria: Toggling `forceShaderIndex` no longer triggers unnecessary rerenders, and performance profiling shows reduced commit count.
+  - Test Plan: Toggle the force shader prop repeatedly while recording React DevTools flamegraph to confirm fewer rerenders.
+
+- [ ] Stabilize shader renderer color uniforms
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Memoise or normalise the `colors` array consumed by `ShaderRenderer` so parent re-renders with new array identities don’t force uniform resets.
+  - Acceptance Criteria: Colors appear stable when parents re-render without actual color changes; uniforms aren’t reuploaded endlessly.
+  - Test Plan: Instrument `renderFrame` and verify it doesn’t recompute uniforms when `colors` are unchanged.
 - [ ] Agent: persistence of display metadata
   - Owner: @agent.base.eth
   - Package(s): agent
@@ -140,6 +180,7 @@ Authoritative task list for this repo. Keep this file current. New work must be 
   - Test Plan: Simulate slow network + Supabase failures; observe UI feedback.
 
 ## In Progress
+
 - [x] Adopt Vercel chat theming
   - Owner: @agent.base.eth
   - Package(s): client
@@ -170,5 +211,40 @@ Authoritative task list for this repo. Keep this file current. New work must be 
   - Notes: Updated Trollbox to use shared chat components and documented the change in `AGENTS.md`.
 
 ## Done
+- [x] Sidebar: highlight active nav & prefetch
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Add active route styling to AppSidebar links and enable eager hover prefetch for heavy routes like /grid.
+  - Acceptance Criteria: Active route receives distinct background/text/icon styling; grid link initiates prefetch on hover without console errors; existing sidebar interactions remain intact.
+  - Test Plan: `bun --cwd client run dev`, navigate between Home/Grid, confirm highlighting and network prefetch.
+  - Notes: Started Oct 03 2025. Tests: `bun run lint --filter=client`; `bun run type-check --filter=client`.
+- [x] Home layout: collapse double sidebar
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Move rooms/search/infinite list stack into the main column on the Home route and rely on the global AppSidebar as the only left rail.
+  - Acceptance Criteria: Desktop view shows single left column; rooms stack appears above ChatView; mobile drawer behavior unchanged; no layout regressions.
+  - Test Plan: `bun --cwd client run dev`, inspect layout across breakpoints.
+  - Notes: Started Oct 03 2025. Tests: `bun run lint --filter=client`; `bun run type-check --filter=client`.
+- [x] XMTP client caching helper
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Create a cached XMTP client factory that ensures identity, syncs conversations, and reuses the instance per wallet.
+  - Acceptance Criteria: Helper returns ready client for connected address; avoids duplicate registration prompts; exposes reset on signer change.
+  - Test Plan: Manual via `bun --cwd client run dev`, connect wallet, send multiple messages without re-register prompt.
+  - Notes: Started Oct 03 2025. Tests: `bun run lint --filter=client`; `bun run type-check --filter=client`.
+- [x] ChatView: integrate useChat transport
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Replace local composer with useChat hooked to XMTP transport using conversation_id; support send/stop/resume states.
+  - Acceptance Criteria: Composer submits through XMTP; status updates reflect streaming; disabled state when wallet/XMTP unavailable.
+  - Test Plan: `bun --cwd client run dev`, send message, observe UI and Supabase echo.
+  - Notes: Started Oct 03 2025. Tests: `bun run lint --filter=client`; `bun run type-check --filter=client`.
+- [x] Transcript alignment with UIMessage
+  - Owner: @assistant
+  - Package(s): client
+  - Description: Map Supabase messages into UIMessage objects, merge with optimistic sends, and render pending/error states consistently.
+  - Acceptance Criteria: Incoming history mirrors useChat messages without duplicates; pending sends marked until Supabase confirms; errors surface inline.
+  - Test Plan: Manual send + simulate failure; observe pending/error indicators.
+  - Notes: Started Oct 03 2025. Tests: `bun run lint --filter=client`; `bun run type-check --filter=client`.
 - [x] Add AGENTS.md and TODOS.md
   - Notes: Contributor guide and task list scaffolding committed.

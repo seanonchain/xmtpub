@@ -10,7 +10,8 @@
     "./server",
     "./client",
     "./shared",
-    "./agent"
+    "./agent",
+    "./worker"
   ],
   "scripts": {
     "dev": "turbo dev",

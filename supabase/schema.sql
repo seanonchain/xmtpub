@@ -1,10 +1,11 @@
 -- scion-platform Supabase schema
 -- Enable uuid gen if not present
 create extension if not exists pgcrypto;
+create extension if not exists pg_cron;
 
 
 -- enum for agent involvement
-create type public.room_kind as enum ('default', 'agent_created', 'agent_promoted');
+create type public.room_kind as enum ('default', 'agent_created', 'agent_promoted', 'superadmin');
 
 -- Rooms (XMTP groups)
 create table if not exists public.rooms (
@@ -14,7 +15,11 @@ create table if not exists public.rooms (
   description text,
   image_url text,
   created_at timestamptz not null default now(),
-  last_message_at timestamptz
+  last_message_at timestamptz,
+  -- Optional metadata maintained by the agent
+  participant_inbox_ids text[] default '{}'::text[],
+  last_message_xmtp_id text,
+  originating_conversation_id text
 );
 
 alter table public.rooms
@@ -55,6 +60,17 @@ create table if not exists public.trollbox_messages (
   created_at timestamptz not null default now()
 );
 
+-- Auth sessions (server-side cookie backing store)
+create table if not exists public.auth_sessions (
+  token text primary key,
+  address text not null,
+  wallet_type text not null default 'baseAccount',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+
+create index if not exists idx_auth_sessions_expires_at on public.auth_sessions (expires_at);
+
 -- Indexes
 create index if not exists idx_rooms_last_message_at on public.rooms (last_message_at desc);
 create index if not exists idx_messages_room_sent on public.messages (room_id, sent_at desc);
@@ -81,6 +97,7 @@ alter table public.rooms enable row level security;
 alter table public.room_members enable row level security;
 alter table public.messages enable row level security;
 alter table public.trollbox_messages enable row level security;
+alter table public.auth_sessions enable row level security;
 
 do $$ begin
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'rooms' and policyname = 'public read rooms') then
@@ -94,6 +111,10 @@ do $$ begin
   end if;
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'trollbox_messages' and policyname = 'public read trollbox') then
     create policy "public read trollbox" on public.trollbox_messages for select using (true);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'auth_sessions' and policyname = 'service role manage sessions') then
+    create policy "service role manage sessions" on public.auth_sessions
+      for all using (auth.role() = 'service_role') with check (auth.role() = 'service_role');
   end if;
 end $$;
 

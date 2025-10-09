@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import type { Message, TrollboxMessage } from "./types";
 
+const MAX_ROOM_MESSAGES = 500;
+const MAX_TROLLBOX_MESSAGES = 400;
+
 export function useRoomMessages(roomId?: string) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -28,7 +31,12 @@ export function useRoomMessages(roomId?: string) {
         return;
       }
 
-      setMessages((data ?? []).reverse());
+      const initialMessages = (data ?? []).reverse();
+      setMessages(
+        initialMessages.length > MAX_ROOM_MESSAGES
+          ? initialMessages.slice(initialMessages.length - MAX_ROOM_MESSAGES)
+          : initialMessages,
+      );
     } catch (error) {
       console.error("Unexpected error loading room messages", error);
       setMessages([]);
@@ -48,7 +56,12 @@ export function useRoomMessages(roomId?: string) {
         { event: "INSERT", schema: "public", table: "messages", filter: `room_id=eq.${roomId}` },
         (payload) => {
           const m = payload.new as Message;
-          setMessages((prev) => [...prev, m]);
+          setMessages((prev) => {
+            const next = [...prev, m];
+            return next.length > MAX_ROOM_MESSAGES
+              ? next.slice(next.length - MAX_ROOM_MESSAGES)
+              : next;
+          });
         }
       )
       .subscribe();
@@ -71,7 +84,12 @@ export function useTrollboxRealtime() {
         .select("*")
         .order("created_at", { ascending: false })
         .limit(200);
-      setMessages(((data ?? []) as TrollboxMessage[]).reverse());
+      const initialMessages = ((data ?? []) as TrollboxMessage[]).reverse();
+      setMessages(
+        initialMessages.length > MAX_TROLLBOX_MESSAGES
+          ? initialMessages.slice(initialMessages.length - MAX_TROLLBOX_MESSAGES)
+          : initialMessages,
+      );
     })();
 
     const channel = supabase
@@ -80,7 +98,12 @@ export function useTrollboxRealtime() {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "trollbox_messages" },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new as TrollboxMessage]);
+          setMessages((prev) => {
+            const next = [...prev, payload.new as TrollboxMessage];
+            return next.length > MAX_TROLLBOX_MESSAGES
+              ? next.slice(next.length - MAX_TROLLBOX_MESSAGES)
+              : next;
+          });
         }
       )
       .subscribe();

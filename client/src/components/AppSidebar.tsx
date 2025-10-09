@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Sidebar, SidebarBody, SidebarLink } from "@/components/ui/sidebar";
 import { IconLayoutGrid, IconHome2, IconBolt, IconMessage } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
+import type { LinkProps } from "@tanstack/react-router";
 
 export default function AppSidebar() {
   const [open, setOpen] = useState(false);
@@ -15,9 +16,23 @@ export default function AppSidebar() {
               link={{
                 label: "Home",
                 to: "/",
-                icon: (
-                  <IconHome2 className="h-5 w-5 shrink-0 text-neutral-700 dark:text-neutral-200" />
-                ),
+                exact: true,
+                isActive: (location) => {
+                  if (location.pathname !== "/") return false;
+                  const searchValue = location.search;
+                  if (searchValue && typeof searchValue === "object") {
+                    if ("panel" in searchValue) {
+                      const panelValue = (searchValue as { panel?: unknown }).panel;
+                      return !(typeof panelValue === "string" && panelValue.length > 0);
+                    }
+                    return true;
+                  }
+                  const panel = new URLSearchParams(
+                    typeof searchValue === "string" ? searchValue : "",
+                  ).get("panel");
+                  return !panel;
+                },
+                icon: <IconHome2 className="h-5 w-5 shrink-0" />,
               }}
             />
             <div className="mt-6 mb-1 text-[10px] font-semibold tracking-[0.3em] text-neutral-500 dark:text-neutral-400">
@@ -27,18 +42,27 @@ export default function AppSidebar() {
               link={{
                 label: "Open Grid",
                 to: "/grid",
-                icon: (
-                  <IconLayoutGrid className="h-5 w-5 shrink-0 text-neutral-700 dark:text-neutral-200" />
-                ),
+                prefetch: true,
+                icon: <IconLayoutGrid className="h-5 w-5 shrink-0" />,
               }}
             />
             <SidebarLink
               link={{
                 label: "Trollbox",
-                to: "/",
-                icon: (
-                  <IconMessage className="h-5 w-5 shrink-0 text-neutral-700 dark:text-neutral-200" />
-                ),
+                to: { to: "/", search: { panel: "trollbox" } } as LinkProps["to"],
+                isActive: (location) => {
+                  const searchValue = location.search;
+                  if (searchValue && typeof searchValue === "object" && "panel" in searchValue) {
+                    const panelValue = (searchValue as { panel?: unknown }).panel;
+                    return panelValue === "trollbox";
+                  }
+                  return (
+                    new URLSearchParams(
+                      typeof searchValue === "string" ? searchValue : "",
+                    ).get("panel") === "trollbox"
+                  );
+                },
+                icon: <IconMessage className="h-5 w-5 shrink-0" />,
               }}
             />
           </div>

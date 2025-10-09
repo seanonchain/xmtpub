@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { getCookie } from "hono/cookie";
-import { serverSupabase } from "../supabase";
+import { createServiceSupabaseClient } from "shared";
 import { getSession, SESSION_COOKIE } from "../session";
 
 export function trollboxRoute(app: Hono, supabaseUrl: string, serviceKey: string) {
   const r = new Hono();
-  const supabase = serverSupabase(supabaseUrl, serviceKey);
+  const supabase = createServiceSupabaseClient(supabaseUrl, serviceKey);
 
   const Body = z.object({
     message: z.string().min(1).max(2000),
@@ -16,7 +16,7 @@ export function trollboxRoute(app: Hono, supabaseUrl: string, serviceKey: string
 
   r.post("/", async (c) => {
     const sessionToken = getCookie(c, SESSION_COOKIE);
-    const session = getSession(sessionToken);
+    const session = await getSession(sessionToken);
     if (!session) {
       return c.json({ error: "Not authenticated" }, 401);
     }

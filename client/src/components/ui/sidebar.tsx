@@ -1,57 +1,24 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import React, { useState, createContext, useContext } from "react";
+import React, { cloneElement, isValidElement, useMemo } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconMenu2, IconX } from "@tabler/icons-react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { LinkProps } from "@tanstack/react-router";
+import { SidebarProvider, useSidebar } from "./sidebar-context";
 
 type SidebarLinkConfig = {
   label: string;
   to: LinkProps["to"];
   icon: React.JSX.Element | React.ReactNode;
-};
-
-interface SidebarContextProps {
-  open: boolean;
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
-  animate: boolean;
-}
-
-const SidebarContext = createContext<SidebarContextProps | undefined>(
-  undefined
-);
-
-export const useSidebar = () => {
-  const context = useContext(SidebarContext);
-  if (!context) {
-    throw new Error("useSidebar must be used within a SidebarProvider");
-  }
-  return context;
-};
-
-export const SidebarProvider = ({
-  children,
-  open: openProp,
-  setOpen: setOpenProp,
-  animate = true,
-}: {
-  children: React.ReactNode;
-  open?: boolean;
-  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
-  animate?: boolean;
-}) => {
-  const [openState, setOpenState] = useState(false);
-
-  const open = openProp !== undefined ? openProp : openState;
-  const setOpen = setOpenProp !== undefined ? setOpenProp : setOpenState;
-
-  return (
-    <SidebarContext.Provider value={{ open, setOpen, animate: animate }}>
-      {children}
-    </SidebarContext.Provider>
-  );
+  exact?: boolean;
+  prefetch?: boolean;
+  isActive?: (location: {
+    pathname: string;
+    search: string;
+    hash: string;
+  }) => boolean;
 };
 
 export const Sidebar = ({
@@ -164,23 +131,80 @@ type SidebarLinkProps = {
 
 export const SidebarLink = ({ link, className, ...props }: SidebarLinkProps) => {
   const { open, animate } = useSidebar();
+  const location = useRouterState({
+    select: (state) => state.location,
+  });
+
+  const isActive = useMemo(() => {
+    if (typeof link.isActive === "function") {
+      return link.isActive(location);
+    }
+
+    const pathname = location.pathname ?? "";
+    const target = typeof link.to === "string" ? link.to : null;
+
+    if (!target) {
+      return false;
+    }
+
+    if (link.exact) {
+      return pathname === target;
+    }
+
+    if (target === "/") {
+      return pathname === target;
+    }
+
+    const normalized = target.endsWith("/") ? target : `${target}/`;
+    return pathname === target || pathname.startsWith(normalized);
+  }, [link, location]);
+
+  const icon = useMemo(() => {
+    if (!isValidElement(link.icon)) {
+      return link.icon;
+    }
+
+    return cloneElement(link.icon as React.ReactElement, {
+      className: cn(
+        "h-5 w-5 shrink-0 transition-colors",
+        isActive
+          ? "text-neutral-900 dark:text-neutral-100"
+          : "text-neutral-700 dark:text-neutral-300",
+        (link.icon as React.ReactElement).props.className,
+      ),
+    });
+  }, [link.icon, isActive]);
+
+  const linkClasses = cn(
+    "group/sidebar flex items-center justify-start gap-2 rounded-md px-3 py-2 text-sm transition-colors",
+    isActive
+      ? "bg-neutral-200/80 text-neutral-900 dark:bg-neutral-700/60 dark:text-neutral-50"
+      : "text-neutral-700 hover:bg-neutral-200/60 dark:text-neutral-200 dark:hover:bg-neutral-800/60",
+    className,
+  );
+
   return (
     <Link
       to={link.to}
-      className={cn(
-        "flex items-center justify-start gap-2 group/sidebar py-2",
-        className
-      )}
+      className={linkClasses}
+      preload={link.prefetch ? "intent" : undefined}
+      preloadDelay={link.prefetch ? 0 : undefined}
       {...props}
     >
-      {link.icon}
+      {icon}
 
       <motion.span
         animate={{
           display: animate ? (open ? "inline-block" : "none") : "inline-block",
           opacity: animate ? (open ? 1 : 0) : 1,
         }}
-        className="text-neutral-700 dark:text-neutral-200 text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0"
+        className={cn(
+          "inline-block whitespace-pre !p-0 !m-0 transition duration-150",
+          isActive
+            ? "text-neutral-900 dark:text-neutral-50"
+            : "text-neutral-700 dark:text-neutral-200",
+          "group-hover/sidebar:translate-x-1",
+        )}
       >
         {link.label}
       </motion.span>

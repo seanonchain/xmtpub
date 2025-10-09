@@ -62,22 +62,29 @@ function Index() {
           </div>
         ) : null}
         <div className="relative z-10 flex flex-1 overflow-hidden px-4 pb-6 md:px-8">
-          <aside className="hidden w-80 flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:flex">
-            <ScrollArea className="flex-1">
-              <div className="space-y-6 p-4">
-                <RecentRooms onOpen={handleOpenRoom} />
-                <SearchRooms onOpen={handleOpenRoom} />
-                <InfiniteRoomList onOpen={handleOpenRoom} />
+          <div className="hidden w-full gap-4 md:flex">
+            <div className="flex flex-1 flex-col gap-4">
+              <div className="rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur">
+                <ScrollArea className="max-h-[40vh] p-4">
+                  <div className="space-y-6">
+                    <RecentRooms onOpen={handleOpenRoom} />
+                    <SearchRooms onOpen={handleOpenRoom} />
+                    <InfiniteRoomList onOpen={handleOpenRoom} />
+                  </div>
+                </ScrollArea>
               </div>
-            </ScrollArea>
-          </aside>
-          <main className="hidden flex-1 overflow-hidden rounded-xl border border-white/10 bg-background/75 p-4 shadow-lg backdrop-blur md:block">
-            <ChatView room={openRoom} />
-          </main>
-          <section className="hidden w-[24rem] flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur lg:flex">
-            <Trollbox />
-          </section>
-          <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:hidden" onClick={handleCloseMobileMenu}>
+              <div className="flex-1 overflow-hidden rounded-xl border border-white/10 bg-background/75 p-4 shadow-lg backdrop-blur">
+                <ChatView room={openRoom} />
+              </div>
+            </div>
+            <section className="hidden w-[24rem] flex-col rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur lg:flex">
+              <Trollbox />
+            </section>
+          </div>
+          <div
+            className="flex flex-1 flex-col overflow-hidden rounded-xl border border-white/10 bg-background/80 shadow-lg backdrop-blur md:hidden"
+            onClick={handleCloseMobileMenu}
+          >
             <div className="flex-1 overflow-y-auto p-4">
               <Trollbox />
             </div>

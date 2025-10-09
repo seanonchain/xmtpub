@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { Pool } from "pg";
 
@@ -31,12 +31,39 @@ async function applySchema(pool: Pool) {
   await pool.query(sql);
 }
 
+async function applyMigrations(pool: Pool) {
+  const migrationsDir = resolve(process.cwd(), "supabase", "migrations");
+
+  try {
+    const entries = await readdir(migrationsDir, { withFileTypes: true });
+    const files = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".sql"))
+      .map((entry) => entry.name)
+      .sort();
+
+    for (const file of files) {
+      const migrationPath = resolve(migrationsDir, file);
+      const sql = await readFile(migrationPath, "utf8");
+      console.log(`Applying migration ${file} ...`);
+      await pool.query(sql);
+      console.log(`Migration ${file} applied.`);
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      console.log("No supabase/migrations directory found; skipping migration step.");
+      return;
+    }
+    throw error;
+  }
+}
+
 async function enableRealtime(pool: Pool) {
   const statements = [
     "alter publication supabase_realtime add table public.rooms",
     "alter publication supabase_realtime add table public.room_members",
     "alter publication supabase_realtime add table public.messages",
     "alter publication supabase_realtime add table public.trollbox_messages",
+    "alter publication supabase_realtime add table public.auth_sessions",
   ];
 
   for (const statement of statements) {
@@ -59,6 +86,10 @@ async function main() {
     console.log("Applying supabase/schema.sql ...");
     await applySchema(pool);
     console.log("Schema applied successfully.");
+
+    console.log("Applying migrations ...");
+    await applyMigrations(pool);
+    console.log("Migrations applied.");
 
     console.log("Enabling realtime publication ...");
     await enableRealtime(pool);

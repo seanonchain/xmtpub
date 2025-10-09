@@ -10,6 +10,11 @@ export type EnsureXmtpIdentityOptions = {
   env?: string;
 };
 
+const XMTP_APP_VERSION = "scion-platform-client";
+
+const clientCache = new Map<string, Client>();
+const pendingClientCache = new Map<string, Promise<Client>>();
+
 export function createScwSigner({
   address,
   walletClient,
@@ -43,16 +48,134 @@ export async function ensureXmtpIdentity({
   chainId,
   env,
 }: EnsureXmtpIdentityOptions): Promise<void> {
+  await getXmtpClient({ address, walletClient, chainId, env, cache: false, sync: false });
+}
+
+export type GetXmtpClientOptions = EnsureXmtpIdentityOptions & {
+  cache?: boolean;
+  forceRefresh?: boolean;
+  sync?: boolean;
+};
+
+function resolveEnv(env?: string): XmtpEnv {
+  return (env ?? (import.meta.env.VITE_XMTP_ENV as XmtpEnv | undefined) ?? "production") as XmtpEnv;
+}
+
+function resolveChainId(walletClient: WalletClient, chainId?: bigint): bigint {
+  return chainId ?? BigInt(walletClient.chain?.id ?? base.id);
+}
+
+function buildCacheKey(address: Address, chainId: bigint, env: XmtpEnv) {
+  return `${address.toLowerCase()}::${chainId.toString()}::${env}`;
+}
+
+async function createClientInstance({
+  address,
+  walletClient,
+  chainId,
+  env,
+  sync,
+}: Required<Pick<GetXmtpClientOptions, "address" | "walletClient">> & {
+  chainId: bigint;
+  env: XmtpEnv;
+  sync: boolean;
+}): Promise<Client> {
   const signer = createScwSigner({ address, walletClient, chainId });
-  const resolvedEnv = (env ?? (import.meta.env.VITE_XMTP_ENV as XmtpEnv | undefined) ?? "production") as XmtpEnv;
   const client = await Client.create(signer, {
-    env: resolvedEnv,
+    env,
     disableAutoRegister: true,
     dbPath: null,
-    appVersion: "scion-platform-client",
+    appVersion: XMTP_APP_VERSION,
   });
 
   if (!client.isRegistered) {
     await client.register();
   }
+
+  if (sync) {
+    await client.conversations.sync();
+  }
+
+  return client;
+}
+
+export async function getXmtpClient({
+  address,
+  walletClient,
+  chainId,
+  env,
+  cache = true,
+  forceRefresh = false,
+  sync = true,
+}: GetXmtpClientOptions): Promise<Client> {
+  const resolvedEnv = resolveEnv(env);
+  const resolvedChainId = resolveChainId(walletClient, chainId);
+  const cacheKey = buildCacheKey(address, resolvedChainId, resolvedEnv);
+
+  if (cache && !forceRefresh) {
+    const existing = clientCache.get(cacheKey);
+    if (existing) {
+      return existing;
+    }
+    const pending = pendingClientCache.get(cacheKey);
+    if (pending) {
+      return pending;
+    }
+  }
+
+  const clientPromise = createClientInstance({
+    address,
+    walletClient,
+    chainId: resolvedChainId,
+    env: resolvedEnv,
+    sync,
+  });
+
+  if (cache && !forceRefresh) {
+    pendingClientCache.set(cacheKey, clientPromise);
+  }
+
+  try {
+    const client = await clientPromise;
+    if (cache && !forceRefresh) {
+      clientCache.set(cacheKey, client);
+    }
+    return client;
+  } finally {
+    if (cache && !forceRefresh) {
+      pendingClientCache.delete(cacheKey);
+    }
+  }
+}
+
+export function clearXmtpClientCache(
+  address?: Address,
+  options?: { chainId?: bigint; env?: string },
+) {
+  if (!address) {
+    clientCache.clear();
+    pendingClientCache.clear();
+    return;
+  }
+
+  if (!options) {
+    const normalizedAddress = address.toLowerCase();
+    for (const key of Array.from(clientCache.keys())) {
+      if (key.startsWith(`${normalizedAddress}::`)) {
+        clientCache.delete(key);
+      }
+    }
+    for (const key of Array.from(pendingClientCache.keys())) {
+      if (key.startsWith(`${normalizedAddress}::`)) {
+        pendingClientCache.delete(key);
+      }
+    }
+    return;
+  }
+
+  const resolvedEnv = resolveEnv(options.env);
+  const chainId = options.chainId ?? BigInt(base.id);
+  const cacheKey = buildCacheKey(address, chainId, resolvedEnv);
+  clientCache.delete(cacheKey);
+  pendingClientCache.delete(cacheKey);
 }

@@ -4,6 +4,9 @@ import { loadEnv } from "./env";
 import { trollboxRoute } from "./routes/trollbox";
 import { shaderGifRoute } from "./routes/shaderGif";
 import { authRoute } from "./routes/auth";
+import { feedRoute } from "./routes/feed";
+import { mintsRoute } from "./routes/mints";
+import { configureSessionStore } from "./session";
 import type { ApiResponse } from "shared";
 
 const env = (() => {
@@ -17,24 +20,39 @@ const env = (() => {
 
 export const runtimeEnv = env;
 
-const allowedOrigins = env.CORS_ORIGINS?.split(",")
-  .map((value: string) => value.trim())
-  .filter((value: string) => Boolean(value)) ?? [];
+if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
+  configureSessionStore({
+    supabaseUrl: env.SUPABASE_URL,
+    serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+  });
+}
+
+const allowedOrigins =
+  env.CORS_ORIGINS?.split(",")
+    .map((value: string) => value.trim())
+    .filter((value: string) => Boolean(value)) ?? [];
+const isProd = process.env.NODE_ENV === "production";
 
 export const app = new Hono()
   .use(
     cors({
       origin: (origin) => {
-        if (!origin) {
-          return allowedOrigins[0] ?? "http://localhost:5173";
-        }
+        const fallback = allowedOrigins[0] ?? "http://localhost:5173";
+        if (!origin) return fallback;
         if (allowedOrigins.length === 0) {
+          if (isProd) {
+            console.warn(
+              "CORS_ORIGINS is not set in production; defaulting to dev fallback origin.",
+            );
+            return "http://localhost:5173";
+          }
+          // Dev: reflect request origin to ease local development
           return origin;
         }
-        return allowedOrigins.includes(origin) ? origin : allowedOrigins[0];
+        return allowedOrigins.includes(origin) ? origin : fallback;
       },
       allowMethods: ["GET", "POST", "OPTIONS"],
-      allowHeaders: ["*"],
+      allowHeaders: ["content-type", "authorization", "x-requested-with"],
       credentials: true,
     }),
   )
@@ -51,6 +69,7 @@ if (env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY) {
 }
 
 shaderGifRoute(app);
+feedRoute(app, env);
+mintsRoute(app, env);
 
 export default app;
-

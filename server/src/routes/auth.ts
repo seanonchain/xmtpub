@@ -2,11 +2,53 @@ import { randomBytes } from "node:crypto";
 import { Hono } from "hono";
 import { z } from "zod";
 import { createPublicClient, http } from "viem";
+import { parseSiweMessage } from "viem/siwe";
 import { base } from "viem/chains";
 import { setCookie, deleteCookie, getCookie } from "hono/cookie";
 import { createSession, deleteSession as clearSession, SESSION_COOKIE } from "../session";
 
-const nonces = new Set<string>();
+const NONCE_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_ACTIVE_NONCES = 5000;
+
+type NonceRecord = {
+  createdAt: number;
+  expiresAt: number;
+};
+
+const nonces = new Map<string, NonceRecord>();
+
+function pruneNonces(now = Date.now()) {
+  for (const [value, record] of nonces) {
+    if (record.expiresAt <= now) {
+      nonces.delete(value);
+    }
+  }
+}
+
+function ensureNonceCapacity() {
+  if (nonces.size < MAX_ACTIVE_NONCES) return;
+  const iterator = nonces.keys();
+  while (nonces.size >= MAX_ACTIVE_NONCES) {
+    const oldest = iterator.next();
+    if (oldest.done) break;
+    nonces.delete(oldest.value);
+  }
+}
+
+function issueNonce(): string {
+  pruneNonces();
+  ensureNonceCapacity();
+  let nonce: string;
+  do {
+    nonce = randomBytes(16).toString("hex");
+  } while (nonces.has(nonce));
+  const now = Date.now();
+  nonces.set(nonce, {
+    createdAt: now,
+    expiresAt: now + NONCE_TTL_MS,
+  });
+  return nonce;
+}
 const publicClient = createPublicClient({ chain: base, transport: http() });
 
 const VerifyBody = z.object({
@@ -15,20 +57,11 @@ const VerifyBody = z.object({
   signature: z.string().min(1),
 });
 
-function extractNonce(message: string): string | null {
-  const byLabel = message.match(/^\s*Nonce:\s*([A-Za-z0-9-]{8,})/im);
-  if (byLabel?.[1]) return byLabel[1];
-  const bySuffix = message.trim().match(/([A-Za-z0-9-]{16,})$/);
-  if (bySuffix?.[1] && nonces.has(bySuffix[1])) return bySuffix[1];
-  return null;
-}
-
 export function authRoute(app: Hono) {
   const r = new Hono();
 
   r.get("/nonce", (c) => {
-    const nonce = randomBytes(16).toString("hex");
-    nonces.add(nonce);
+    const nonce = issueNonce();
     return c.text(nonce);
   });
 
@@ -46,13 +79,36 @@ export function authRoute(app: Hono) {
     }
 
     const { address, message, signature } = parsed.data;
-    const nonce = extractNonce(message);
+    pruneNonces();
 
-    if (!nonce || !nonces.has(nonce)) {
+    let siwe;
+    try {
+      siwe = parseSiweMessage(message);
+    } catch {
+      return c.json({ error: "Invalid SIWE message" }, 400);
+    }
+
+    const nonce = siwe.nonce;
+    if (!nonce) {
+      return c.json({ error: "Missing nonce in SIWE message" }, 400);
+    }
+
+    const record = nonces.get(nonce);
+    if (!record || record.expiresAt <= Date.now()) {
+      nonces.delete(nonce);
       return c.json({ error: "Invalid or reused nonce" }, 400);
     }
 
     nonces.delete(nonce);
+
+    if (siwe.address?.toLowerCase() !== address.toLowerCase()) {
+      return c.json({ error: "Address mismatch" }, 400);
+    }
+
+    const chainId = Number.parseInt(String(siwe.chainId), 10);
+    if (!Number.isFinite(chainId) || chainId !== base.id) {
+      return c.json({ error: "Unsupported chain" }, 400);
+    }
 
     const isValid = await publicClient.verifyMessage({
       address: address as `0x${string}`,
@@ -64,7 +120,13 @@ export function authRoute(app: Hono) {
       return c.json({ error: "Invalid signature" }, 401);
     }
 
-    const { token } = createSession(address);
+    let token: string;
+    try {
+      ({ token } = await createSession(address));
+    } catch (error) {
+      console.error("Failed to create session", error);
+      return c.json({ error: "Failed to create session" }, 500);
+    }
     const isSecure = c.req.url.startsWith("https://");
     setCookie(c, SESSION_COOKIE, token, {
       httpOnly: true,
@@ -77,10 +139,14 @@ export function authRoute(app: Hono) {
     return c.json({ ok: true });
   });
 
-  r.post("/logout", (c) => {
+  r.post("/logout", async (c) => {
     const sessionToken = getCookie(c, SESSION_COOKIE);
     if (sessionToken) {
-      clearSession(sessionToken);
+      try {
+        await clearSession(sessionToken);
+      } catch (error) {
+        console.error("Failed to delete session", error);
+      }
     }
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
     return c.json({ ok: true });

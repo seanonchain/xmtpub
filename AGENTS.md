@@ -32,7 +32,7 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
 - **Agent → Supabase**: `agent/src/index.ts` streams XMTP traffic, filters text messages, optionally invokes OpenAI tools (create groups, add members, etc.), then persists each XMTP message. TODOs note that room/membership upserts are still pending.
 - **Server → Supabase**: `server/src/routes/trollbox.ts` exposes `POST /api/trollbox`. It now reads the Base Account session cookie set during `/api/auth/verify` (no per-message signature) before inserting into `trollbox_messages`.
 - **Client ← Supabase**: Frontend queries and subscribes to `rooms`, `messages`, and `trollbox_messages`. Hooks in `client/src/lib` encapsulate pagination, search, and realtime listeners.
-- **Wallet Auth**: Wagmi’s `baseAccount` connector plus Coinbase OnchainKit provide Base-chain wallet connect/signing so users can post to Trollbox.
+- **Wallet Auth**: Wagmi’s `baseAccount` connector plus Coinbase OnchainKit provide Base-only Sign in with Ethereum flows; injected wallets are no longer supported for Trollbox access.
 
 ### XMTP SDK Usage
 - We standardize on `@xmtp/node-sdk` across surfaces: the agent and server import the Node build, while the web client consumes the browser build from the same package to avoid the legacy `@xmtp/xmtp-js` dependency.
@@ -47,17 +47,19 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
   - Successful Base sign-in now seeds an XMTP v3 identity via `ensureXmtpIdentity` and establishes a session cookie used for Trollbox posts (no per-message signatures).
 
 - **server/** (Hono API)
-  - `server/src/index.ts` bootstraps Hono with CORS, a hello route, and mounts `trollboxRoute` when Supabase creds exist, exporting the configured app + runtime env.
+- `server/src/index.ts` bootstraps Hono with CORS, a hello route, configures the session store, and mounts `trollboxRoute` when Supabase creds exist, exporting the configured app + runtime env.
   - `env.ts`/`env.test.ts` enforce required Supabase env vars; defaults let basic routes run without Supabase during dev.
   - `serverSupabase` creates a service-role Supabase client for server-only writes.
   - `server/src/serve.ts` is the Bun entry that `bun run dev` watches; it reuses a cached `Bun.serve` handle (`globalThis.__scionPlatformServer`) so hot reloads don’t trip `EADDRINUSE`.
-  - `trollboxRoute` now trusts the Base Account session cookie set during `/api/auth/verify`; per-message EOA signatures are no longer required.
+- `trollboxRoute` now trusts the Base Account session cookie set during `/api/auth/verify`; per-message EOA signatures are no longer required.
+- Sessions persist to Supabase (`public.auth_sessions`) with a 7-day TTL. The server prunes expired rows on write, and an hourly pg_cron job (`cleanup_auth_sessions`) removes anything stale.
 
 - **agent/** (XMTP automation)
   - Validates env for XMTP keys, Supabase, and OpenAI (`agent/src/env.ts`).
   - Creates an XMTP client with encrypted local db, syncs history, streams messages, and pipes content through the Vercel AI SDK (`streamText`) using GPT-5 mini.
   - Tooling (`agent/src/tools.ts`) supports group creation, membership changes, metadata updates, and sending replies. Logs tool usage per step.
   - Persists rooms, membership rosters, and message history into Supabase; remaining TODOs focus on smarter routing/response behaviour. Supabase service-role credentials are required.
+  - Emits normalized feed events (`agent_feed_events`) for every inbound user message, agent response, and queued tool send via `createFeedPublisher` (`agent/src/feed.ts`), which powers the `/feed` dashboard without exposing Supabase keys to the client.
   - Core identity helpers (`normalizeInboxId`, `resolveMemberIdentities`, `ensureRoomRecord`, etc.) live in `agent/src/xmtp.ts` and are shared between the main loop and tools.
 
 - **shared/**
@@ -68,19 +70,21 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
 ## Supabase Schema Highlights (`supabase/schema.sql`)
 - `rooms`, `room_members`, and `messages` capture the XMTP graph; `last_message_at` powers the “Recent” and infinite lists.
 - `trollbox_messages` stores signed submissions from the web client.
+- `auth_sessions` persists Base Account session cookies with a 7-day TTL so the server can share auth across restarts.
 - `room_search_index` materialized view drives FTS-based search across room names + member identities. We rebuild it when the agent runs or via Supabase cron if freshness is critical.
 - RLS policies allow public read-only access while service-role keys perform inserts/updates.
 
 ### Working with Supabase via MCP
 - Codex exposes a Supabase MCP server (`npx -y @supabase/mcp-server-supabase@latest`). Tools cover migrations, SQL, logs, and project metadata.
-- Typical schema workflow: run `/mcp`, choose the Supabase server, then call `apply_migration` with `project_id: kmgpksdrzmawjrxzupih` and the SQL from `supabase/schema.sql`. This handles tables, indexes, RLS, and adds `rooms`, `room_members`, `messages`, `trollbox_messages` to `supabase_realtime`.
+- Typical schema workflow: run `/mcp`, choose the Supabase server, then call `apply_migration` with `project_id: kmgpksdrzmawjrxzupih` and the SQL from `supabase/schema.sql`. This handles tables, indexes, RLS, and adds `rooms`, `room_members`, `messages`, `trollbox_messages`, `auth_sessions` to `supabase_realtime`.
 - After schema apply, use `list_tables`/`list_migrations` to verify structure, `execute_sql` for read/update tasks, and `generate_typescript_types` if new columns are added.
 - Assumptions baked into the agent/client:
   - `rooms.last_message_at` is maintained by the agent and drives ordering.
   - `messages.sent_at` is the canonical XMTP timestamp (UTC ISO strings).
   - `room_members` upserts are idempotent; rows can be deleted when someone leaves.
   - `trollbox_messages` is append-only; server verifies signatures before inserting.
-  - Realtime relies on the tables being in the `supabase_realtime` publication (MCP script above ensures this).
+- Realtime relies on the tables being in the `supabase_realtime` publication (MCP script above ensures this).
+- `cleanup_auth_sessions` pg_cron job deletes expired sessions hourly; re-run the migration if the job needs to be recreated after a reset.
   - Public clients use the anon key (read-only); server and agent use the service role for inserts.
 
 ## Environment Contracts
@@ -89,8 +93,9 @@ b. Go for as long as possible. If ambiguous, leave all questions to the end and 
 - Agent requires XMTP wallet + DB encryption keys, Supabase creds, OpenAI key, and `XMTP_ENV` selection.
 
 ## Operational Notes
-- Realtime must be enabled in Supabase on `rooms`, `messages`, `trollbox_messages` for the UI to live-update.
+- Realtime must be enabled in Supabase on `rooms`, `messages`, `trollbox_messages`, and `auth_sessions` for the UI to live-update.
 - Trollbox posts rely on the Base Account session cookie; after sign-in the client sends messages directly without re-signing each submission.
+- The server prunes expired sessions on each write, but pg_cron also runs `cleanup_auth_sessions` every hour to keep the table tidy.
 - Agent currently responds to every inbound text; TODOs call out the need for DM/mention routing and richer persistence.
 - `TODOS.md` enumerates remaining scoped tasks—keep it authoritative when reprioritising work.
 
@@ -175,3 +180,11 @@ NEVER use grep for project-wide searches (slow, ignores .gitignore). ALWAYS use 
 - Conversations: DMs and Groups both support `members()`. Use `instanceof Group` / `Dm` for specifics. Resolve addresses via `client.preferences.inboxStateFromInboxIds([inboxId])` (not `message.sender()`). Use `toLowerCase()` for all id/address comparisons.
 - Groups: create with `client.conversations.newGroup(inboxIds, { groupName, groupDescription, groupImageUrlSquare })`. Add by address with `addMembersByIdentifiers([{ identifier, identifierKind: IdentifierKind.Ethereum }])`. Manage admins with `addAdmin/removeAdmin`.
 - Errors: use `try/catch (e: unknown)` and narrow. Keys: prefer built-in `yarn gen:keys` to produce `WALLET_KEY` and `DB_ENCRYPTION_KEY`.
+
+### October 2025 Updates — Sidebar & Worker
+- Sidebar polish: `client/src/components/ui/sidebar.tsx` now derives active state via TanStack Router, retints icons, and exposes eager prefetch; `AppSidebar` sets `prefetch` for `/grid` and highlights Trollbox via `?panel=trollbox`.
+- Home layout simplified: room lists moved into the main column (`client/src/routes/index.tsx`); Trollbox remains the secondary column on large viewports.
+- Chat composer now uses `@ai-sdk/react` `useChat` with XMTP transport; pending XMTP sends merge with Supabase history until the agent confirms.
+- `client/src/lib/xmtp.ts` caches XMTP clients per wallet, reusing the signer and avoiding duplicate registration prompts.
+- Worker startup guard: `worker/src/index.ts` skips orchestrator boot during dev when Supabase env vars are undefined, logging a warning instead of crashing `turbo dev`.
+- Type safety fixes applied to Bun WebSocket handlers (`server/src/routes/feed.ts`, `server/src/routes/mints.ts`), ensuring `readyState` comparisons use `globalThis.WebSocket.OPEN` and callback args are typed.
